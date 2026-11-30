@@ -15,14 +15,15 @@ timestamp: 2026-11-21
   `DXF.Dimension` carries rotation, style name and overrides, a computed measurement and
   `DimensionText` parts; `Drawing.identities` gives each entity its handle or position;
   `Drawing.dimensionStyles` is the `DIMSTYLE` table. Unmodelled entity types are tallied in
-  `Drawing.skipped` / `skippedByLayer`; `DXF.Spline.flattened(tolerance:)` turns a spline into
-  polyline points.
+  `Drawing.skipped` / `skippedByLayer`. `Entity.typeName` names any case in the same spelling.
+  `DXF.Spline.flattened(tolerance:)` turns a spline into polyline points.
 - **Header variables** (`HeaderVariable.swift`, `Reader+Header.swift`, `Drawing+Header.swift`,
   `HeaderScan.swift`): `Drawing.headerVariables` holds every variable of the `HEADER` section by
   name as a `DXF.HeaderVariable` (its group-coded values as written, with `value(code)`, `.integer`,
   `.real` and `point` to read them), built in one pass by `readHeaderVariables()`. The named
   properties are read from it: `version`, `codePage`, `insUnits`, `extMin`/`extMax`,
-  `dimensionDefaults` (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`) and `measurement`
+  `dimensionDefaults` (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`, `$DIMAUNIT`, `$DIMADEC`) and
+  `measurement`
   (`$MEASUREMENT`), `currentDimensionStyleName` (`$DIMSTYLE`, with `currentDimensionStyle` the
   record), `dimensionScale` (`$DIMSCALE`), `linearUnitFormat` (`$LUNITS`), `linearUnitPrecision`
   (`$LUPREC`). They are stored, like `insUnits`, so a hand-built `Drawing` sets them through `init`;
@@ -69,9 +70,11 @@ timestamp: 2026-11-21
   the datums in order; what it cannot map is kept as written (`.unrecognised`, `Frame.unread`).
   `.solid` is three or four corners in outline order (the file's third and fourth swapped, read in
   the object coordinate system), `.face3D` four corners with their z and the invisible edges, and
-  `.wipeout` the clip boundary carried from image pixels into the world as `ezdxf` does. The contour
+  `.wipeout` the clip boundary carried from image pixels into the world as `ezdxf` does, with its
+  `clipType` (71), `isClipping` (280) and `isInverted` (290); a `SOLID` of R12 or earlier takes
+  group 38 as the z of a corner that has none. The contour
   layer ignores all four with `Warning.ignoredEntities`. Read by `Reader+Tolerance.swift`,
-  `Reader+Solid.swift` and `Reader+Wipeout.swift`; `tools/solid_fixtures.py` builds the fixture and
+  `Reader+Solid.swift` and `Reader+Wipeout.swift`; `tools/solid_fixtures.py` builds the fixtures and
   the `ezdxf` reference values.
 - **Text** (`TextContent.swift`, `StackedText.swift`, `TextCodes.swift`, `CodePage.swift`,
   `Drawing+Text.swift`): the
@@ -93,7 +96,11 @@ timestamp: 2026-11-21
   data. `computedMeasurement` is the geometric value
   (a length, or degrees for an angular dimension: the angle on the side of its arc location);
   `Drawing.styleVariables(of:)` resolves overrides over the `DIMSTYLE` record, and
-  `displayedMeasurement(of:)` applies `DIMLFAC` to a length and not to an angle. `DimensionText`
+  `displayedMeasurement(of:)` applies `DIMLFAC` to a length and not to an angle. The style
+  variables include `DIMAUNIT` and `DIMADEC` (`angleUnitCode`, `angleDecimalPlaces`, with
+  `angleUnit: DXF.DimensionStyle.AngleUnit?` and `effectiveAngleDecimalPlaces`), which say what an
+  angle is shown in; `DimensionText(_:angleUnit:)`, `Dimension.text(angleUnit:)` and
+  `Drawing.text(of:)` read a typed `45°30'15"`, `50g` or `0.7854r` as degrees. `DimensionText`
   splits the override into measurement, number, angle, words, line-break and stack parts, with the
   codes decoded as in `MTEXT`; `NumberConvention.swift` says how the drawing writes a comma in a number (thousands
   separator, decimal mark, or neither), which `Dimension.text(numbers:)` and the rebuild's

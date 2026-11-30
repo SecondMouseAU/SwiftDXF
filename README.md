@@ -37,7 +37,7 @@ The 2D entity set that dominates real-world drawings, from the `ENTITIES` (model
 | `LEADER` | `.leader(Leader)`: vertices, arrowhead, and the handle of the annotation it points at |
 | `TOLERANCE` | `.tolerance(Tolerance)`: a feature control frame, its string read into rows of characteristic, tolerance and datums (see *Geometric tolerances*) |
 | `SOLID` | `.solid(Solid)`: the three or four corners of a filled triangle or quadrilateral, in outline order |
-| `WIPEOUT` | `.wipeout(Wipeout)`: the masking boundary, in the world |
+| `WIPEOUT` | `.wipeout(Wipeout)`: the masking boundary, in the world, with its clip type, clipping state and inverted flag |
 | `3DFACE` | `.face3D(Face3D)`: four corners with their z, and the invisible edges |
 
 Entities it does not model (e.g. `INSERT`, `TRACE`) are **skipped, not fatal**, and
@@ -54,6 +54,22 @@ dwg.skippedByLayer   // ["INSERT": ["PARTS": 3], "TRACE": ["0": 1]]  type -> lay
 An empty `skipped` means nothing in `ENTITIES` was dropped. `dxfdump` prints the same table to
 stderr and includes both dictionaries in its JSON. The counts match `ezdxf`'s per-type counts for
 every type SwiftDXF does not model.
+
+An entity names its own case the same way:
+
+```swift
+for entity in dwg.entities {
+    entity.typeName      // "LINE", "POLYLINE", "SOLID", "3DFACE", ...
+}
+```
+
+`typeName` is the DXF record type of the case, spelled as the keys of `skipped` and the `type` of
+the warnings are, except for the two that name the record as the file wrote it (below). Every case
+has one, so a program that draws some entities and reports the rest by type ("Not drawn: 2 SOLID,
+1 3DFACE") needs no table of names of its own, and a case added later is named too. It names the
+case, not the record the entity was read from: `.text` is `TEXT` for an `MTEXT` as well, and
+`.polyline` is `POLYLINE` for an `LWPOLYLINE`. The two that name the record as the file wrote it,
+`paperSpace` and the `type` of `Warning.extrusionNotApplied`, say `MTEXT` and `LWPOLYLINE`.
 
 ### Identity
 
@@ -303,18 +319,35 @@ style, which `styleName` names; the size is not looked up.
 - `Solid.corners` is in outline order: the file lists a quadrilateral as corners 1, 2, 4, 3, so the
   third and fourth are swapped, and a triangle (a repeated third corner, or none) has three. A
   `SOLID` is written in its object coordinate system, so one on a `-z` plane is converted, like an
-  `ARC`.
+  `ARC`. In a file of R12 or earlier (or one with no `$ACADVER`, or an `AC2.x` one, which `ezdxf`
+  reads as later), an R11-style `SOLID` that carries its z as an elevation (group 38) and no group 30 to 33 has that elevation as the z of each corner
+  whose z is `0`, as `ezdxf` reads it; a later file's group 38 is ignored, as `ezdxf` does. The DXF
+  R10 reference gives group 38 as "this entity's elevation if nonzero (fixed). Output only if system
+  variable FLATLAND is set to 1" and says nothing of a corner that has its own z, so that rule is
+  `ezdxf`'s. A `TRACE` is not read, and nor is the elevation of any other entity but a 2D polyline.
 - `Face3D.corners` are the four corners as written, in the world, with their z; `invisibleEdges` is
   the file's bit field, and `isEdgeVisible(_:)` and `isTriangle` read it.
 - `Wipeout.boundary` is the clip boundary in the world. The file stores a `WIPEOUT` as an image, with
   the clip in pixels from its top left corner, and the reader places it as `ezdxf` does:
   `insertion + u (x + 1/2) + v (height - y - 1/2)`. Two clip vertices are a rectangle (four corners),
-  and a polygon does not repeat its first vertex. The clip mode, which can invert the mask, is not
-  read.
+  and a polygon does not repeat its first vertex.
+- `Wipeout.clipType` (group 71, `.rectangular` or `.polygonal`), `isClipping` (the clipping state,
+  group 280) and `isInverted` (the clip mode, group 290) are kept beside the boundary, as `ezdxf`
+  keeps them; it does not act on any of the three, and nor does `boundary`, which is the clip
+  polygon as the file stores it. An invalid group 71 is judged by the vertices, a missing group 280
+  reads as off (as does a record with no clip vertices, which `ezdxf` resets), and a missing group
+  290 (any file before R2010) is not inverted. Autodesk's reference names mode `0` "Outside Mode"
+  and `1` "Inside Mode" without saying what each hides. Reading `1` as the inverted clip rests on
+  `ezdxf` writing `0` for the masks it makes, on `acadrust`'s `ClipMode` (`1` shows the outside of
+  the boundary), and on an AutoCAD-written file with `0` (`wipeout_door.dxf`); no file with `1` was
+  found. For an inverted mask `boundary` is the hole in it, since the mask is the image rectangle
+  outside the clip, and the image rectangle is not kept.
 
 The contour layer ignores all four, with a warning (`.ignoredEntities`): a filled `SOLID` is a fill
 as a solid `HATCH` is, and most are arrowheads, whose outline would only add loops that nothing
 encloses; a `WIPEOUT` is a mask, a `3DFACE` a surface patch, and a `TOLERANCE` an annotation.
+An inverted `WIPEOUT` is ignored the same way, with the same warning: the contour layer takes no
+outline from a mask whichever side of its boundary it covers.
 `bounds` takes in their corners, boundary points and insertion points.
 
 ### Fitting one curve
@@ -423,6 +456,9 @@ for case .dimension(let d) in dwg.entities {
     style.decimalPlaces                   // DIMDEC: 1 if stated to one place, nil if unstated
     style.suppressesTrailingZeros         // DIMZIN: "8.1" may be 8.100 with its zeros hidden
     style.linearScale, style.unitSuffix   // DIMLFAC and DIMPOST
+    style.angleUnit                       // DIMAUNIT: .decimalDegrees, .degreesMinutesSeconds, .gradians, .radians
+    style.effectiveAngleDecimalPlaces     // DIMADEC (DIMDEC where DIMADEC is -1)
+    dwg.text(of: d).typedAngles           // a typed 45°30'15" (or 50g, 0.7854r) in degrees, per the style's unit
     d.text.showsMeasurement               // does the text show the measured value?
     d.text.stacks, d.text.plain           // a stacked tolerance, and the text as it reads
 }
@@ -451,9 +487,10 @@ for case .dimension(let d) in dwg.entities {
     tests hold those) and 2 put the arc on the side `ezdxf`'s number does not (AutoCAD drew 125 and
     130 where `ezdxf` gives 235 and 230); and against `ezdxf`'s numbers where the side is the same
     (`tools/angular_fixtures.py`). A dimension with a point missing, lines that are parallel, a ray
-    of no length, or an arc location exactly on the vertex or the crossing has none. The decimal places and unit of an angle (`DIMADEC`,
-    `DIMAUNIT`) are not modelled, and `measurement` (group 42) of an angular dimension is the
-    file's number, not converted.
+    of no length, or an arc location exactly on the vertex or the crossing has none. The unit and
+    decimal places an angle is shown in (`DIMAUNIT`, `DIMADEC`) are style variables, below; the
+    computed value stays in degrees whatever they are. `measurement` (group 42) of an angular
+    dimension is the file's number, not converted.
   - **An ordinate dimension** is the distance from its origin (group 10) to its feature location
     (group 13) along x when `isXOrdinate` (bit 64 of group 70) and along y when not. The axes are
     those of the coordinate system the dimension was made in: `rotation` is the negative of group
@@ -469,6 +506,36 @@ for case .dimension(let d) in dwg.entities {
   whichever style was current when the file was saved (`dwg.currentDimensionStyleName` names it),
   so they are not applied for you. A negative
   `DIMLFAC` applies to paper space only and is ignored.
+- **The unit and places of an angle** are `DIMAUNIT` (group 275) and `DIMADEC` (group 179), read
+  from the same three places as the other variables: the `DIMSTYLE` record, the entity's `DSTYLE`
+  overrides and the header (`dwg.dimensionDefaults`). `angleUnitCode` and `angleDecimalPlaces` are
+  the numbers as written; `angleUnit` names the code (`0` decimal degrees, `1` degrees, minutes and
+  seconds, `2` gradians, `3` radians) and is `nil` for an unstated or unknown one, which
+  `hasUnrecognisedAngleUnit` tells apart; a variable overridden in the extended data may be written
+  as a real (`1.0`), which is read as the integer where it is whole;
+  `effectiveAngleDecimalPlaces` is `DIMADEC`, or `DIMDEC` where `DIMADEC` is `-1`. AutoCAD leaves a
+  variable at its default out of a `DIMSTYLE` record (a drawing checked had neither in either of
+  its two records, and `0` and `0` in the header), so `nil` there means the default, decimal
+  degrees; the reader still does not fill it in. What `DIMADEC` means for degrees, minutes and
+  seconds (how far the angle is written) is left to the application that drew the text. The
+  computed angle and `displayedMeasurement(of:)` stay in degrees, whatever the style shows.
+  Checked against `ezdxf` (`tools/angle_unit_fixtures.py`: the variables of each record, the
+  header, an override, and the text its renderer wrote in each unit read back to the computed
+  angle) and against one AutoCAD 2018 drawing with three angular dimensions, whose `90°`, `126°`
+  and `36°` agree with `DIMADEC` `0` and `DIMAUNIT` `0`. Of 3,103 DXF files on the machine
+  (36 with dimensions, none angular) none sets `DIMAUNIT` to anything but `0`, so the degrees,
+  minutes and seconds, gradian and radian readings rest on `ezdxf`'s text, not on a real drawing.
+  `ezdxf` truncates degrees, minutes and seconds, so the tests allow a whole unit of the last
+  place there.
+  - **Reading a typed angle in the style's unit.** `DXF.DimensionText(raw, angleUnit:)`,
+    `dimension.text(angleUnit:)` and `dwg.text(of: dimension)` (which finds the unit) read what
+    the text shows in that unit as one angle in `typedAngles`, in degrees: `45°30'15"`, `45°30'`
+    (degrees, minutes and seconds), `50g` (gradians) or `0.7854r` (radians), the letter not
+    followed by another letter. It is the style that makes `50g` an angle, as it could be a mass,
+    so with no unit nothing changes: `45°` is the only text read as an angle, and `45°30'15"` is
+    still the angle 45 and the numbers 30 and 15. Degrees and minutes must be whole numbers
+    (`30.0'` is one, `30.5'` is not) and minutes and seconds below 60, or the degrees stand alone.
+    A typed number with no unit mark (`45.5`) is a number, as it could be a length.
 - **The text** is split into parts: `<>` (the measured value), numbers typed into it, plain words,
   `\P` line breaks and stacks. `<> mm`, `<>\PBore Size`, `67 mm\P(max)`, `40 - 60 mm\P(Adjustable)`
   and `Length is representative\PProduct sold by Length` come out as a decorated value, a label, a
@@ -691,6 +758,12 @@ changing one does not change the other.
 
 ### Upgrading from 0.6.1
 
+- **A `SOLID` in a file of R12 or earlier takes its elevation as its z.** A record with group 38
+  and no z on a corner had `z == 0` before; each such corner now has the elevation, as `ezdxf` reads
+  it. A file of R2000 or later is read as before.
+- **`DXF.Wipeout` has three new properties**, `clipType`, `isClipping` and `isInverted`, last and
+  defaulted in `init`, so existing calls compile unchanged. `dxfdump` adds them to its `WIPEOUT`
+  digest. No enum has a new case.
 - **`DXF.Dimension` has a new property**, `blockName` (group 2, the block of the picture the file
   drew, `nil` when absent), last and defaulted in `init`, so existing calls compile
   unchanged. No enum has a new case, and no entity's expansion or transform changes: the block's
@@ -900,7 +973,14 @@ and splines are measured against the exact curves. `SOLID`, `3DFACE` and `WIPEOU
 them in any section (a survey of its `.dxf` files, leaving out iCloud folders): the 365 `SOLID` in 35
 drawings and 13,106 `3DFACE` in 170 agree on every count and every coordinate. No drawing there held
 a `TOLERANCE` or a `WIPEOUT`, so those two rest on the fixture, whose frames are asserted from the
-format (`ezdxf` has no parser for the string).
+format (`ezdxf` has no parser for the string). The clip fields of a `WIPEOUT` and the elevation of
+an R11-style `SOLID` are checked on `Fixtures/wipeout_clip.dxf`, `solid_r12.dxf` and
+`solid_r2000_elevation.dxf` (from `tools/solid_fixtures.py`, the R12 file written by hand because
+`ezdxf` never writes group 38) against `ezdxf`, and by `dxfdump` against `tools/oracle.py`. The one
+AutoCAD-written file with a `WIPEOUT` found, `wipeout_door.dxf` (AC1032, from the public `ezdxf`
+repository, two `WIPEOUT`, one in a block), agrees on the clip type, state and mode; neither is
+inverted. No real file with an inverted clip, or with an R11 `SOLID` that has an elevation, was found,
+so those two rest on the fixtures.
 
 Across an 11-file corpus (~62,000 entities, mixed R12 drawings incl. Jw_cad exports), SwiftDXF
 matches `ezdxf` **exactly**: every entity count and every coordinate scalar, to the bit. The
