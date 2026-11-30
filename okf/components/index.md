@@ -15,8 +15,8 @@ timestamp: 2026-11-21
   `DXF.Dimension` carries rotation, style name and overrides, a computed measurement and
   `DimensionText` parts; `Drawing.identities` gives each entity its handle or position;
   `Drawing.dimensionStyles` is the `DIMSTYLE` table. Unmodelled entity types are tallied in
-  `Drawing.skipped` / `skippedByLayer`, and `Entity.typeName` names any case in the same
-  spelling; `DXF.Spline.flattened(tolerance:)` turns a spline into polyline points.
+  `Drawing.skipped` / `skippedByLayer`. `Entity.typeName` names any case in the same spelling.
+  `DXF.Spline.flattened(tolerance:)` turns a spline into polyline points.
 - **Header variables** (`HeaderVariable.swift`, `Reader+Header.swift`, `Drawing+Header.swift`,
   `HeaderScan.swift`): `Drawing.headerVariables` holds every variable of the `HEADER` section by
   name as a `DXF.HeaderVariable` (its group-coded values as written, with `value(code)`, `.integer`,

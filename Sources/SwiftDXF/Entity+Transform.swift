@@ -75,13 +75,14 @@ extension DXF.Entity {
     /// The name of the DXF record type of this case, such as `LINE` or `3DFACE`.
     ///
     /// It is spelled as the keys of ``Drawing/skipped`` and the `type` of the reader's warnings
-    /// are, and every case has one, so a consumer can name an entity it does not handle as the
-    /// reader would, whatever case is added later.
+    /// are, except for the two that name the record as the file wrote it (described below). Every
+    /// case has one, so a consumer can name an entity it does not handle as the reader would,
+    /// whatever case is added later.
     ///
     /// It names the case, not the record the entity was read from. `.text` is `TEXT` for an
-    /// `MTEXT` as well, and `.polyline` is `POLYLINE` for an `LWPOLYLINE`. What the reader keys
-    /// by the record as the file wrote it, ``Drawing/paperSpace`` and the `type` of
-    /// `Warning.extrusionNotApplied`, says `MTEXT` and `LWPOLYLINE`.
+    /// `MTEXT` as well, and `.polyline` is `POLYLINE` for an `LWPOLYLINE`. The two that name the
+    /// record as the file wrote it, ``Drawing/paperSpace`` and the `type` of
+    /// `Warning.extrusionNotApplied`, say `MTEXT` and `LWPOLYLINE`.
     public var typeName: String {
         switch self {
         case .polyline: return "POLYLINE"

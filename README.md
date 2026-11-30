@@ -64,12 +64,12 @@ for entity in dwg.entities {
 ```
 
 `typeName` is the DXF record type of the case, spelled as the keys of `skipped` and the `type` of
-the warnings are, and every case has one, so a program that draws some entities and reports the
-rest by type ("Not drawn: 2 SOLID, 1 3DFACE") needs no table of names of its own, and a case added
-later is named too. It names the case, not the record the entity was read from: `.text` is `TEXT`
-for an `MTEXT` as well, and `.polyline` is `POLYLINE` for an `LWPOLYLINE`. What the reader keys by
-the record as the file wrote it, `paperSpace` and the `type` of `Warning.extrusionNotApplied`, says
-`MTEXT` and `LWPOLYLINE`.
+the warnings are, except for the two that name the record as the file wrote it (below). Every case
+has one, so a program that draws some entities and reports the rest by type ("Not drawn: 2 SOLID,
+1 3DFACE") needs no table of names of its own, and a case added later is named too. It names the
+case, not the record the entity was read from: `.text` is `TEXT` for an `MTEXT` as well, and
+`.polyline` is `POLYLINE` for an `LWPOLYLINE`. The two that name the record as the file wrote it,
+`paperSpace` and the `type` of `Warning.extrusionNotApplied`, say `MTEXT` and `LWPOLYLINE`.
 
 ### Identity
 
