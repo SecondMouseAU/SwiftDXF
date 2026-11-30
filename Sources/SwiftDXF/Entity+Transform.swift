@@ -76,10 +76,12 @@ extension DXF.Entity {
     ///
     /// It is spelled as the keys of ``Drawing/skipped`` and the `type` of the reader's warnings
     /// are, and every case has one, so a consumer can name an entity it does not handle as the
-    /// reader would, whatever case is added later. A case read from two record types has one name:
-    /// `.text` is `TEXT` for an `MTEXT` as well, and `.polyline` is `POLYLINE` for an
-    /// `LWPOLYLINE`. `Warning.extrusionNotApplied` is the exception: it names the record as the
-    /// file wrote it.
+    /// reader would, whatever case is added later.
+    ///
+    /// It names the case, not the record the entity was read from. `.text` is `TEXT` for an
+    /// `MTEXT` as well, and `.polyline` is `POLYLINE` for an `LWPOLYLINE`. What the reader keys
+    /// by the record as the file wrote it, ``Drawing/paperSpace`` and the `type` of
+    /// `Warning.extrusionNotApplied`, says `MTEXT` and `LWPOLYLINE`.
     public var typeName: String {
         switch self {
         case .polyline: return "POLYLINE"

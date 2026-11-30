@@ -138,11 +138,12 @@ struct EntityTypeNameTests {
         }
     }
 
-    @Test("a record the reader counts by name is counted under the name of the entity it gives")
+    @Test("the record that names a case is counted under that name, as paperSpace shows")
     func theNameIsTheKeyTheReaderCountsUnder() throws {
         let text = RawDXF.entities(Kind.allCases.map { Self.record($0.recordType, paper: true) })
         let all = try DXF.read(text: text)
-        // Paper space is counted by the record's type, the same string `skipped` is keyed by.
+        // Paper space is counted by the record's type, the same string `skipped` is keyed by. The
+        // two records that are not the one naming their case are in the next test.
         #expect(all.paperSpace.count == Kind.allCases.count)
         for kind in Kind.allCases {
             #expect(all.paperSpace[kind.recordType] == 1, "\(kind.recordType) is not a key")
@@ -163,7 +164,18 @@ struct EntityTypeNameTests {
         #expect(!dwg.entities.map(\.typeName).contains("TRACE"))
     }
 
-    @Test("a case read from two record types has one name")
+    @Test(
+        "a record type the reader counts as written is not the name of its case: MTEXT, LWPOLYLINE")
+    func countedAsWrittenNotAsNamed() throws {
+        let text = RawDXF.entities([
+            Self.record("MTEXT", paper: true), Self.record("LWPOLYLINE", paper: true),
+        ])
+        let dwg = try DXF.read(text: text)
+        #expect(dwg.paperSpace == ["MTEXT": 1, "LWPOLYLINE": 1])
+        #expect(dwg.entities.map(\.typeName) == ["TEXT", "POLYLINE"])
+    }
+
+    @Test("a case read from more than one record type has one name")
     func oneNameForTwoRecordTypes() throws {
         let dwg = try DXF.read(
             text: RawDXF.entities([
