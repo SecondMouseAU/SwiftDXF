@@ -87,8 +87,10 @@ timestamp: 2026-11-21
   `tools/text_oracle.py` is the ezdxf reference for `dxfdump --texts`.
 - **Dimensions** (`Dimension.swift`, `Dimension+Computed.swift`, `DimensionText.swift`,
   `DimensionStyleVariables.swift`, `Drawing+Dimensions.swift`): `Dimension` carries the stored
-  `measurement` (nil when absent, zero or negative), `rotation`, `obliqueAngle`, `styleName` and the
-  `styleOverrides` read from the `DSTYLE` extended data. `computedMeasurement` is the geometric value
+  `measurement` (nil when absent, zero or negative), `rotation`, `obliqueAngle`, `styleName`, the
+  `blockName` (group 2) of the anonymous block holding the picture the file drew, which is in
+  `Drawing.blocks` and not in `entities`, and the `styleOverrides` read from the `DSTYLE` extended
+  data. `computedMeasurement` is the geometric value
   (a length, or degrees for an angular dimension: the angle on the side of its arc location);
   `Drawing.styleVariables(of:)` resolves overrides over the `DIMSTYLE` record, and
   `displayedMeasurement(of:)` applies `DIMLFAC` to a length and not to an angle. `DimensionText`

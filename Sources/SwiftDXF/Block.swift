@@ -4,7 +4,8 @@ extension DXF {
     /// The block's own entities are read, and its `ATTDEF`s are ``attributeDefinitions``.
     /// `INSERT` references to a block are read too, and expanded into the drawing when
     /// ``ReadOptions/expandBlocks`` is set. Every drawing also holds the built-in blocks such as
-    /// `*Model_Space` and the anonymous `*D` blocks that carry the drawn form of a dimension.
+    /// `*Model_Space` and the anonymous `*D` blocks that carry the drawn form of a dimension, which
+    /// the dimension names in ``Dimension/blockName``.
     public struct Block: Sendable {
         public var name: String
         public var identity: Identity

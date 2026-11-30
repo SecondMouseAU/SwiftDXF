@@ -31,7 +31,7 @@ The 2D entity set that dominates real-world drawings, from the `ENTITIES` (model
 | `POINT` | `.point(at, …)` |
 | `TEXT`, `MTEXT` | `.text(at, height, rotationDeg, string, …)`: `string` as it reads, its codes decoded (see *Text*) |
 | `LWPOLYLINE`, `POLYLINE`/`VERTEX` | `.polyline(vertices, closed, …)`: each vertex carries its **bulge** |
-| `DIMENSION` | `.dimension(Dimension)`: what it measures and how it is stated, not the rendered arrow/text glyphs |
+| `DIMENSION` | `.dimension(Dimension)`: what it measures and how it is stated, not the rendered arrow/text glyphs, which are in the block its `blockName` names |
 | `SPLINE` | `.spline(Spline)`: degree, flags, control points, knots, weights, fit points; flattens to a polyline |
 | `HATCH` | `.hatch(Hatch)`: pattern name, solid fill, and the boundary paths (polyline and edge types) |
 | `LEADER` | `.leader(Leader)`: vertices, arrowhead, and the handle of the annotation it points at |
@@ -417,6 +417,7 @@ for case .dimension(let d) in dwg.entities {
     d.computedMeasurement                 // the value the geometry gives: units, or degrees for an angle
     d.rotation, d.obliqueAngle            // groups 50 (51, negated, for ordinate) and 52, in degrees
     d.isXOrdinate                         // bit 64 of group 70: an ordinate dimension of the X type
+    d.blockName                           // group 2: the block of the picture the file drew; nil when absent
     dwg.displayedMeasurement(of: d)       // computed value times the style's linear scale (not an angle)
     let style = dwg.styleVariables(of: d)
     style.decimalPlaces                   // DIMDEC: 1 if stated to one place, nil if unstated
@@ -492,6 +493,18 @@ for case .dimension(let d) in dwg.entities {
   `12,345,678`); `40,60`, `1,2345` and `0,125` stay as written. A point is a decimal mark under
   every setting. Full-width digits, point and comma (`１０，４３９`) read as the ordinary ones under
   every setting, and the part keeps the characters it was written with.
+
+- **`blockName` names the picture the file drew.** Group 2 is the anonymous block that holds a
+  dimension's extension lines, arrowheads and text (`*D1` in AutoCAD's and `ezdxf`'s files, `_D`
+  and `_D_1` in McMaster-Carr's), and `dwg.blocks.first { $0.name == d.blockName }` is that block
+  with its entities. It is `nil` when group 2 is absent or empty, in a record with subclass
+  markers (R2000 and later) or without (R12 style), and for a dimension from
+  `rebuildingDimensions()`. The block's entities are not added to `dwg.entities`, so a caller that
+  draws a dimension from its points does not draw its picture as well: it chooses one. Under
+  `expandBlocks` a dimension inside a reference is copied with its points moved and its name
+  unchanged, and the block it names is neither copied, moved nor renamed. Every one of the 79
+  dimensions in the 11 McMaster-Carr sheets on the development machine names a block its sheet
+  holds, as do the 11 of `ezdxf`'s `dimensions.dxf` fixture.
 
 ### Rebuilding dimensions from loose pieces
 
@@ -671,6 +684,13 @@ changing one does not change the other.
 - **Model space.** The `ENTITIES` section is what `ezdxf`'s `modelspace()` iterates. Paper-space
   entities are counted and can be left out, and `BLOCKS` definitions are read and flattened into the
   entities only on request (see *Block references and paper space*).
+
+### Upgrading from 0.6.1
+
+- **`DXF.Dimension` has a new property**, `blockName` (group 2, the anonymous block of the picture
+  the file drew, `nil` when absent), last and defaulted in `init`, so existing calls compile
+  unchanged. No enum has a new case, and no entity's expansion or transform changes: the block's
+  entities are still not in `dwg.entities`. See *Dimensions*.
 
 ### Upgrading from 0.6.0
 
