@@ -55,6 +55,21 @@ An empty `skipped` means nothing in `ENTITIES` was dropped. `dxfdump` prints the
 stderr and includes both dictionaries in its JSON. The counts match `ezdxf`'s per-type counts for
 every type SwiftDXF does not model.
 
+An entity names its own case the same way:
+
+```swift
+for entity in dwg.entities {
+    entity.typeName      // "LINE", "POLYLINE", "SOLID", "3DFACE", ...
+}
+```
+
+`typeName` is the DXF record type of the case, spelled as the keys of `skipped` and the `type` of
+the warnings are, and every case has one, so a program that draws some entities and reports the
+rest by type ("Not drawn: 2 SOLID, 1 3DFACE") needs no table of names of its own, and a case added
+later is named too. A case read from two record types has one name: `.text` is `TEXT` for an `MTEXT`
+as well, and `.polyline` is `POLYLINE` for an `LWPOLYLINE`. `Warning.extrusionNotApplied` is the
+exception, which names the record as the file wrote it (`LWPOLYLINE`).
+
 ### Identity
 
 ```swift

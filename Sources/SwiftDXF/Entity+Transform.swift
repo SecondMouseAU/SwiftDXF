@@ -72,8 +72,15 @@ extension DXF.Entity {
         }
     }
 
-    /// The name of the DXF record type, as the reader reports skipped types.
-    var typeName: String {
+    /// The name of the DXF record type of this case, such as `LINE` or `3DFACE`.
+    ///
+    /// It is spelled as the keys of ``Drawing/skipped`` and the `type` of the reader's warnings
+    /// are, and every case has one, so a consumer can name an entity it does not handle as the
+    /// reader would, whatever case is added later. A case read from two record types has one name:
+    /// `.text` is `TEXT` for an `MTEXT` as well, and `.polyline` is `POLYLINE` for an
+    /// `LWPOLYLINE`. `Warning.extrusionNotApplied` is the exception: it names the record as the
+    /// file wrote it.
+    public var typeName: String {
         switch self {
         case .polyline: return "POLYLINE"
         case .line: return "LINE"
