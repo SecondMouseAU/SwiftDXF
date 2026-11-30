@@ -3,7 +3,7 @@ import Testing
 
 @testable import SwiftDXF
 
-/// The name of the anonymous block a DIMENSION draws itself with (group 2), and the block it names.
+/// The name of the block a DIMENSION draws itself with (group 2), and the block it names.
 ///
 /// `Fixtures/dimensions.dxf` and `Fixtures/ocs.dxf` are written by `ezdxf`, whose
 /// `Dimension.dxf.geometry` is group 2 and which names its blocks `*D1`, `*D2` and so on.
@@ -57,15 +57,15 @@ struct DimensionBlockNameTests {
         #expect(Self.blockNames(dwg) == ["*D1", nil])
     }
 
-    @Test("a name is trimmed like a block's own name, and an empty one is nil")
+    @Test("a name is trimmed like a block's own name, kept as written, and an empty one is nil")
     func trimmedAndEmpty() throws {
         var b = DXFBuilder()
         b.entities = [
             Self.dimension(block: "  _D_1 "), Self.dimension(block: ""),
-            Self.dimension(block: "   "),
+            Self.dimension(block: "   "), Self.dimension(block: "*d2"),
         ]
         let dwg = try DXF.read(text: b.text())
-        #expect(Self.blockNames(dwg) == ["_D_1", nil, nil])
+        #expect(Self.blockNames(dwg) == ["_D_1", nil, nil, "*d2"])
     }
 
     @Test("a dimension is built without a block name unless it is given one")

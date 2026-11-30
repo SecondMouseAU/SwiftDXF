@@ -94,12 +94,14 @@ extension DXF {
         public var obliqueAngle: Double?
         /// The name of the dimension style (group 3), or `nil` when absent.
         public var styleName: String?
-        /// The name of the anonymous block holding the extension lines, arrowheads and text the file
-        /// drew for this dimension (group 2, such as `*D1`), or `nil` when the file names none.
+        /// The name of the block holding the extension lines, arrowheads and text the file drew for
+        /// this dimension (group 2: `*D1` in AutoCAD's files, `_D` in McMaster-Carr's), or `nil`
+        /// when the file names none.
         ///
-        /// Find the block by name in ``Drawing/blocks``. Its entities are not in
-        /// ``Drawing/entities``. A dimension moved by a block expansion keeps the name, and the
-        /// block stays where the file drew it. A rebuilt dimension has none.
+        /// Find the block in ``Drawing/blocks``, comparing names without regard to case as a block
+        /// expansion does; a drawing can lack it. Its entities are not in ``Drawing/entities``. A
+        /// dimension moved by a block expansion keeps the name, and the block stays where the file
+        /// drew it. A rebuilt dimension has none.
         public var blockName: String?
         /// The style variables this dimension overrides in its own extended data.
         public var styleOverrides: DimensionStyle.Variables

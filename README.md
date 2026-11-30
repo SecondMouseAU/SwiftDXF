@@ -494,17 +494,21 @@ for case .dimension(let d) in dwg.entities {
   every setting. Full-width digits, point and comma (`１０，４３９`) read as the ordinary ones under
   every setting, and the part keeps the characters it was written with.
 
-- **`blockName` names the picture the file drew.** Group 2 is the anonymous block that holds a
-  dimension's extension lines, arrowheads and text (`*D1` in AutoCAD's and `ezdxf`'s files, `_D`
-  and `_D_1` in McMaster-Carr's), and `dwg.blocks.first { $0.name == d.blockName }` is that block
-  with its entities. It is `nil` when group 2 is absent or empty, in a record with subclass
-  markers (R2000 and later) or without (R12 style), and for a dimension from
-  `rebuildingDimensions()`. The block's entities are not added to `dwg.entities`, so a caller that
-  draws a dimension from its points does not draw its picture as well: it chooses one. Under
-  `expandBlocks` a dimension inside a reference is copied with its points moved and its name
-  unchanged, and the block it names is neither copied, moved nor renamed. Every one of the 79
-  dimensions in the 11 McMaster-Carr sheets on the development machine names a block its sheet
-  holds, as do the 11 of `ezdxf`'s `dimensions.dxf` fixture.
+- **`blockName` names the picture the file drew.** Group 2 is the block that holds a dimension's
+  extension lines, arrowheads and text (`*D1` in AutoCAD's and `ezdxf`'s files, an anonymous
+  block; `_D` and `_D_1` in McMaster-Carr's, which are not), and
+  `dwg.blocks.first { $0.name.lowercased() == d.blockName?.lowercased() }` is that block with its
+  entities: block names are compared without regard to case, as `expandBlocks` does, and the name
+  is kept as written. A drawing can lack the block it names. `blockName` is `nil` when group 2 is
+  absent or empty, in a record with subclass markers (R2000 and later) or without (R12 style), and
+  for a dimension from `rebuildingDimensions()`. The block's entities are not added to
+  `dwg.entities`, so a caller that draws a dimension from its points does not draw its picture as
+  well: it chooses one. Under `expandBlocks` a dimension inside a reference is copied with its
+  points moved and its name unchanged, and the block it names is neither copied, moved nor
+  renamed. A scan of the files found that every one of the 79 dimensions in 11 McMaster-Carr
+  sheets names a block its sheet holds, as do the 11 of the `ezdxf` fixture
+  `dimensions.dxf` (a test); `DXF_DIMENSION_BLOCK_FILE` runs the same check through the reader on
+  one drawing.
 
 ### Rebuilding dimensions from loose pieces
 
@@ -687,8 +691,8 @@ changing one does not change the other.
 
 ### Upgrading from 0.6.1
 
-- **`DXF.Dimension` has a new property**, `blockName` (group 2, the anonymous block of the picture
-  the file drew, `nil` when absent), last and defaulted in `init`, so existing calls compile
+- **`DXF.Dimension` has a new property**, `blockName` (group 2, the block of the picture the file
+  drew, `nil` when absent), last and defaulted in `init`, so existing calls compile
   unchanged. No enum has a new case, and no entity's expansion or transform changes: the block's
   entities are still not in `dwg.entities`. See *Dimensions*.
 

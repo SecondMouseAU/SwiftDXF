@@ -88,7 +88,7 @@ timestamp: 2026-11-21
 - **Dimensions** (`Dimension.swift`, `Dimension+Computed.swift`, `DimensionText.swift`,
   `DimensionStyleVariables.swift`, `Drawing+Dimensions.swift`): `Dimension` carries the stored
   `measurement` (nil when absent, zero or negative), `rotation`, `obliqueAngle`, `styleName`, the
-  `blockName` (group 2) of the anonymous block holding the picture the file drew, which is in
+  `blockName` (group 2) of the block holding the picture the file drew, which is in
   `Drawing.blocks` and not in `entities`, and the `styleOverrides` read from the `DSTYLE` extended
   data. `computedMeasurement` is the geometric value
   (a length, or degrees for an angular dimension: the angle on the side of its arc location);
