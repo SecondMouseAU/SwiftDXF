@@ -21,7 +21,8 @@ extension DXF.Reader {
             obliqueAngle: dblOpt(52, f),
             styleName: first(3, f).map(trimmed).flatMap { $0.isEmpty ? nil : $0 },
             styleOverrides: styleOverrides(f), codePage: codePage,
-            isXOrdinate: type & 15 == 6 && type & 64 != 0)
+            isXOrdinate: type & 15 == 6 && type & 64 != 0,
+            blockName: nonEmpty(first(2, f).map(trimmed)))
     }
 
     /// The variables a `DIMSTYLE` record states, by their group codes.
