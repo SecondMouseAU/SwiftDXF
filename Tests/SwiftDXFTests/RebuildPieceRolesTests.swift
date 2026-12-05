@@ -105,6 +105,9 @@ struct RebuildPieceRolesTests {
                 Self.roles(of: [3, 4], in: rebuilt, of: dwg) == [.dimensionLine, .dimensionLine])
             #expect(
                 Self.roles(of: [0, 1], in: rebuilt, of: dwg) == [.extensionLine, .extensionLine])
+            // The piece of the next span that touches the end of this one, which `pieces` has
+            // always held, is a dimension line piece too.
+            #expect(Self.role(ofEntityAt: 5, in: rebuilt, of: dwg) == .dimensionLine)
             #expect(Self.role(ofEntityAt: 2, in: rebuilt, of: dwg) == nil, "the far end")
             #expect(rebuilt.roles.count == rebuilt.pieces.count)
         } else {
@@ -187,6 +190,52 @@ struct RebuildPieceRolesTests {
         } else {
             Issue.record("the dimension has no `rebuilt`")
         }
+    }
+
+    @Test("a line across the dimension line is a tick, an end mark, only when it is small")
+    func tickAcrossTheLine() throws {
+        for (half, role) in [(1.0, Role.endMark), (5.0, .extensionLine)] {
+            // The dimension line along y = -10 with a line at 45 degrees across it at each end.
+            var records: [Record] = [Rebuild.line((0, -10), (20, -10))]
+            for x in [0.0, 20] {
+                records.append(Rebuild.line((x - half, -10 - half), (x + half, -10 + half)))
+            }
+            records.append(Rebuild.text("1000", 7.0, -10.5))
+            let (_, result) = try Rebuild.rebuild(records, .init(scale: 50))
+            #expect(result.dimensions.count == 1, "half length \(half)")
+            if let rebuilt = result.dimensions.first?.rebuilt {
+                #expect(
+                    rebuilt.roles == [.valueText, .dimensionLine, role, role],
+                    "half length \(half)")
+            } else {
+                Issue.record("the dimension has no `rebuilt`")
+            }
+        }
+    }
+
+    @Test("an entity chosen for two roles has the one that comes first, whichever was found first")
+    func precedenceOfRoles() {
+        typealias Part = DXF.RebuildCandidate.Part
+        let order: [Role] = [
+            .valueText, .valueTextCopy, .dimensionLine, .endMark, .extensionLine, .circle,
+        ]
+        for (i, first) in order.enumerated() {
+            for second in order[i...] {
+                let one = Part.resolving([
+                    Part(entity: 7, role: first), Part(entity: 7, role: second),
+                ])
+                let other = Part.resolving([
+                    Part(entity: 7, role: second), Part(entity: 7, role: first),
+                ])
+                #expect(one.map(\.role) == [first] && other.map(\.role) == [first])
+            }
+        }
+        // One part for each entity, in ascending order of entity.
+        let mixed = Part.resolving([
+            Part(entity: 9, role: .extensionLine), Part(entity: 3, role: .endMark),
+            Part(entity: 9, role: .dimensionLine), Part(entity: 3, role: .extensionLine),
+        ])
+        #expect(mixed.map(\.entity) == [3, 9] && mixed.map(\.role) == [.endMark, .dimensionLine])
     }
 
     @Test("the strokes of an open arrowhead at an end are end marks, the extension line is not")

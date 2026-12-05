@@ -209,15 +209,11 @@ extension DXF.Dimension {
             /// A line along the dimension line, or for a diameter or radius the line across the
             /// circle or from its centre.
             case dimensionLine
-            /// A line that meets the dimension line at an end and is not parallel to it.
-            ///
-            /// The rebuilder does not test that it runs on past the dimension line, as SwiftJWW's
-            /// does not: a tick drawn as one line across the dimension line is one too.
+            /// A line that meets the dimension line at an end, at more than about 17 degrees to it,
+            /// and is not part of an end mark.
             case extensionLine
-            /// A mark at an end of the dimension line: a `POINT`, a dot, an arrowhead or a tick.
-            ///
-            /// The strokes of an open arrowhead that also meet the dimension line are this and not
-            /// ``extensionLine``.
+            /// A mark at an end of the dimension line: a `POINT`, a dot, an arrowhead or a tick,
+            /// of one entity or several.
             case endMark
             /// The circle or arc a diameter or radius measures.
             case circle

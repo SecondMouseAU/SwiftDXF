@@ -658,13 +658,16 @@ It starts from each text that states a number and works out the rest, like Swift
   | `.endMark` | a `POINT`, a dot, an arrowhead or a tick at an end of the dimension line | `arrowPoint` |
   | `.circle` | the circle or arc a diameter or radius measures | none: a JWW's dimensions are linear |
 
-  What a role does not say: a line is an extension line when it meets the dimension line at an end,
-  as in SwiftJWW, without a test that it runs on past it, so a tick drawn as one line across the
-  dimension line is one too, unless it is part of an end mark (the strokes of an open arrowhead are
-  end marks). An entity chosen as more than one (a polyline drawn as the dimension line and both
-  extension lines) has the first of dimension line, end mark, extension line. The dimension line
-  pieces are those that reach the span, as `pieces` always had them, so the piece of a neighbouring
-  dimension that touches the end of the span is one of its dimension line pieces too.
+  What a role does not say: a line is an extension line when it touches or crosses the dimension
+  line at an end, at more than about 17 degrees to it (SwiftJWW needs an end on the arrow point and
+  any angle but parallel), with no test that it runs on past the line. Marks come first: a short
+  line across the dimension line is a tick, so an end mark, and the strokes of an open arrowhead
+  are end marks when the mark they make (small shapes that touch, at most twice the median text
+  height across) is the one taken for their end, and extension lines when none is. An entity
+  chosen as more than one (a polyline drawn as the dimension line and both extension lines) has the
+  first of dimension line, end mark, extension line. The dimension line pieces are those that reach
+  the span, as `pieces` always had them, so the piece of a neighbouring dimension that touches the
+  end of the span is one of its dimension line pieces too.
   `roles` is empty on a `Rebuilt` made by hand without them (`init(pieces:scale:)`), and has as many
   roles as `pieces` on one from `rebuildingDimensions()`: check the counts before pairing them.
 - **Marked, and flagged.** Each dimension has `rebuilt` set. A value text that no dimension

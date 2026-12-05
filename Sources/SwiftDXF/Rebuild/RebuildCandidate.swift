@@ -17,12 +17,8 @@ extension DXF {
             var entity: Int
             var role: DXF.Dimension.Rebuilt.Role
 
-            /// `parts` with one part for each entity, in ascending order of entity.
-            ///
-            /// One entity can be chosen for more than one part: a polyline drawn as the dimension
-            /// line and an extension line, or the strokes of an open arrowhead, which meet the
-            /// dimension line and are also the mark at its end. It has the part that comes first in
-            /// `Role.precedence`.
+            /// `parts` with one part for each entity, in ascending order of entity: an entity
+            /// chosen for more than one has the part that comes first in `Role.precedence`.
             static func resolving(_ parts: [Part]) -> [Part] {
                 var chosen: [Int: DXF.Dimension.Rebuilt.Role] = [:]
                 for part in parts {
@@ -69,12 +65,7 @@ extension DXF {
 }
 
 extension DXF.Dimension.Rebuilt.Role {
-    /// Where the part comes in the order that settles an entity chosen for more than one: the
-    /// value text, its copies, then what is drawn as the dimension line, a mark at its end, an
-    /// extension line, and the circle.
-    ///
-    /// The mark comes before the extension line because a stroke of an open arrowhead meets the
-    /// dimension line as an extension line does, and is the arrowhead.
+    /// Where the part comes when one entity is chosen for more than one: the lower wins.
     var precedence: Int {
         switch self {
         case .valueText: return 0
