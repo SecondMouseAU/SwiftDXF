@@ -42,7 +42,8 @@ timestamp: 2026-11-21
   `ReadOptions(skipPaperSpace:)` leaves out group-67 entities, which `Drawing.paperSpace` counts.
   `Drawing.expandingBlockReferences(limit:attributes:)` is the same expansion for a drawing already
   read: the non-mutating form (named as `rebuildingDimensions(_:)`) of the internal mutating
-  `expandBlockReferences(limit:attributes:)` that `DXF.read` calls, so the two cannot differ. Its
+  `expandBlockReferences(limit:attributes:)`, and the call `DXF.read` makes with the option, so the
+  two cannot differ; its default `limit` is the one place the two million is written. Its
   warnings are appended to the returned drawing's `Drawing.warnings`, as the read option's are.
   The mutating method rebuilds the three arrays parallel to `entities` (`identities`,
   `entityLineTypes`, `textContents`) aside, and a drawing whose arrays do not line up with its

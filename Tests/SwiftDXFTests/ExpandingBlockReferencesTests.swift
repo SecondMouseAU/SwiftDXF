@@ -226,15 +226,19 @@ struct ExpandingBlockReferencesTests {
         arguments: CorpusOracleTests.expected.map(\.file), [false, true])
     func corpus(file: String, attributes: Bool) throws {
         let url = CorpusOracleTests.corpusDir.appendingPathComponent(file)
-        withKnownIssue("\(file) not present (set DXF_CORPUS to run)", isIntermittent: true) {
-            guard FileManager.default.fileExists(atPath: url.path) else {
+        // Only a file that cannot be read is a known issue (absent here, or refused by the
+        // system). A comparison inside `withKnownIssue` that failed would be recorded as one
+        // too, and the test would pass.
+        guard let data = try? Data(contentsOf: url) else {
+            withKnownIssue("\(file) not readable (set DXF_CORPUS to run)") {
                 throw CancellationError()
             }
-            let found = try Self.differences(attributes: attributes) {
-                try DXF.read(contentsOf: url, options: $0)
-            }
-            #expect(found == [], "\(file)")
+            return
         }
+        let found = try Self.differences(attributes: attributes) {
+            try DXF.read(data: data, options: $0)
+        }
+        #expect(found == [], "\(file)")
     }
 
     // MARK: the warnings
@@ -457,6 +461,24 @@ struct ExpandingBlockReferencesTests {
         #expect(expanded.textContent(ofEntityAt: 2)?.plain == "hello")
         #expect(expanded.lineTypeName(ofEntityAt: 1) == nil)
         #expect(expanded.skipped.isEmpty)
+    }
+
+    @Test("a reference built by hand with fewer than one row or column is placed once")
+    func handBuiltArray() {
+        let block = DXF.Block(
+            name: "B", identity: .init(locator: "BLOCKS:0"),
+            entities: [.point(at: .init(0, 0), layer: "0", color: 256)])
+        for (columns, rows) in [(0, 0), (-3, 1), (1, -1), (Int.min, Int.min)] {
+            let reference = DXF.BlockReference(
+                name: "B", insertion: .init(0, 0), columns: columns, rows: rows,
+                identity: .init(handle: "R", locator: "ENTITIES:0"))
+            let drawing = DXF.Drawing(
+                skipped: ["INSERT": 1], blocks: [block], references: [reference])
+            let expanded = drawing.expandingBlockReferences()
+            #expect(expanded.entities.count == 1, "\(columns) by \(rows)")
+            #expect(expanded.identities.map(\.id) == ["R/BLOCKS:0/0"], "\(columns) by \(rows)")
+            #expect(expanded.skipped.isEmpty && expanded.warnings.isEmpty)
+        }
     }
 
     @Test("parallel arrays of the wrong length are taken as absent, not as stale entries")

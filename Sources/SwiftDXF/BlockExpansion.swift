@@ -15,10 +15,13 @@ extension DXF.Drawing {
     /// from ``Warning/missingBlock(name:count:)`` on). The call does not throw, and the drawing it
     /// is called on is not changed.
     ///
-    /// Call it on a drawing read without the option. ``references`` lists every `INSERT` whether
-    /// or not it was expanded, so a drawing read with the option and expanded again holds each
-    /// entity twice. Expansion stops after about `limit` entities, as the read option does at its
-    /// two million.
+    /// Call it on a drawing read without ``ReadOptions/expandBlocks`` or
+    /// ``ReadOptions/expandAttributes``. ``references`` lists every `INSERT` whether or not it was
+    /// expanded, so a drawing read with either and expanded again holds each entity twice.
+    ///
+    /// `limit` is a budget, which each placement of a block spends by the entities it adds (one at
+    /// least). Expansion stops once it is spent, and says so, as the read option does at its two
+    /// million.
     public func expandingBlockReferences(limit: Int = 2_000_000, attributes: Bool = false)
         -> DXF.Drawing
     {
@@ -42,7 +45,7 @@ extension DXF.Drawing {
     ///
     /// A file can multiply entities without bound (an array of arrays, or a block that holds ten
     /// references to the next), so expansion stops after about `limit` entities and says so.
-    mutating func expandBlockReferences(limit: Int = 2_000_000, attributes: Bool = false) {
+    mutating func expandBlockReferences(limit: Int, attributes: Bool = false) {
         let blockByName = Dictionary(
             blocks.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         let layerTable = Dictionary(
@@ -160,8 +163,9 @@ extension DXF.Drawing {
                 } : []
             let carried = attributes ? ref.attributes.filter { !$0.isInvisible } : []
             let home = DXF.Transform(reference: ref, base: block.basePoint, column: 0, row: 0)
-            for row in 0..<ref.rows {
-                for column in 0..<ref.columns {
+            // The reader gives at least 1; a reference built by hand may not.
+            for row in 0..<max(ref.rows, 1) {
+                for column in 0..<max(ref.columns, 1) {
                     guard budget > 0 else {
                         truncated = true
                         return

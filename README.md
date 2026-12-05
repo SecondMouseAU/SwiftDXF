@@ -174,18 +174,29 @@ flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
   `warnings.dropFirst(dwg.warnings.count)` is what the expansion added. A test gives each of the
   six a file and compares the warnings with the read option's.
 - **`dwg` is not changed**, so a caller keeps the drawing with its references and has the expanded
-  one beside it. The method is the non-mutating form, named as `rebuildingDimensions(_:)` is: the
-  mutating `expandBlockReferences(limit:attributes:)` that `DXF.read` calls stays internal.
-- **`limit` is the size limit of the read option**, about two million entities, which the read
-  option has no setting for: pass a smaller one to stop sooner, with `expansionTruncated(limit:)`
-  naming it.
-- **Call it on a drawing read without the option.** `dwg.references` lists every `INSERT` of the
-  file whether or not it was expanded, and a drawing does not record that it was, so a drawing
-  read with `expandBlocks` and expanded again holds each entity twice.
+  one beside it. The method is the non-mutating form, named as `rebuildingDimensions(_:)` is, and
+  `DXF.read` with the option calls it, so the two cannot differ: the mutating
+  `expandBlockReferences(limit:attributes:)` it runs stays internal.
+- **`limit` is the read option's size limit**, two million, which the read option has no setting
+  for. It is a budget, not a count of the result: each placement of a block spends the entities
+  it adds (one at least, so an array of an empty block spends it too), and expansion stops once it
+  is spent, so one placement of a large block can pass it by its own size. Pass a smaller one to
+  stop sooner; `expansionTruncated(limit:)` names it. A reference the limit stopped before is not
+  expanded and still leaves `skipped`, as with the read option, so that warning is the one sign.
+- **Call it on a drawing read without `expandBlocks` or `expandAttributes`.** `dwg.references`
+  lists every `INSERT` of the file whether or not it was expanded, and a drawing does not record
+  that it was, so a drawing read with either option and expanded again holds each entity, count
+  and warning twice.
+- **A build without optimisation needs stack for deep nesting.** The expansion recurses once for
+  each level of nesting, up to 32, and a debug build takes about 15 KB of stack for each, so a
+  file nested that deep overflows the 512 KB stack of a Swift concurrency thread (a 1 MB stack
+  does not). `DXF.read` with the option has always done the same; the optimised build was not
+  measured.
 - **A drawing that was not read from a file** (built by hand, or changed since: `identities`,
   `entityLineTypes` or `textContents` no longer line up with `entities`) keeps the answers it gave
   for the entities it had (a position as identity, no line type, no text) and gets those of the
-  expanded entities after them, so that the three line up with `entities` again.
+  expanded entities after them, so that the three line up with `entities` again. A reference
+  built by hand with fewer than one row or column is placed once, as the reader reads it.
 
 ### Attributes
 
@@ -830,8 +841,8 @@ changing one does not change the other.
   them on a read (`attributes: true` for `expandAttributes`), so a drawing already read need not be
   read again. Nothing existing changes: no signature, no enum case, and `DXF.read` expands as it
   did. The expansion's warnings are in the returned drawing's `warnings`, after the drawing's own,
-  and a drawing read with `expandBlocks` must not be expanded again. See *Block references and
-  paper space*.
+  and a drawing read with `expandBlocks` or `expandAttributes` must not be expanded again. See
+  *Block references and paper space*.
 - **`DXF.Dimension.Rebuilt` has a new property**, `roles`, what each of `pieces` is to the
   dimension (`roles[i]` for `pieces[i]`), as a new `DXF.Dimension.Rebuilt.Role` with six cases. It
   is last in `init(pieces:scale:roles:)` and defaulted to none, so existing calls compile

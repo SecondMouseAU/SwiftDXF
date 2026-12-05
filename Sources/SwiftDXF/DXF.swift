@@ -15,8 +15,9 @@ import Foundation
 /// ``ReadOptions/expandBlocks`` is set, or on a drawing already read by
 /// ``Drawing/expandingBlockReferences(limit:attributes:)``; its `ATTRIB`s are
 /// ``BlockReference/attributes``, a block's `ATTDEF`s its ``Block/attributeDefinitions``, and
-/// ``ReadOptions/expandAttributes`` flattens the attributes too. An entity written in a coordinate system with a `-z` extrusion is read as its
-/// world geometry; one on a tilted plane is read as written and reported in ``Drawing/warnings``.
+/// ``ReadOptions/expandAttributes`` flattens the attributes too. An entity written in a coordinate
+/// system with a `-z` extrusion is read as its world geometry; one on a tilted plane is read as
+/// written and reported in ``Drawing/warnings``.
 ///
 /// ```swift
 /// let dwg = try DXF.read(contentsOf: url)
