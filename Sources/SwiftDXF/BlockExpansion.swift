@@ -19,9 +19,9 @@ extension DXF.Drawing {
     /// ``ReadOptions/expandAttributes``. ``references`` lists every `INSERT` whether or not it was
     /// expanded, so a drawing read with either and expanded again holds each entity twice.
     ///
-    /// `limit` is a budget, which each placement of a block spends by the entities it adds (one at
-    /// least). Expansion stops once it is spent, and says so, as the read option does at its two
-    /// million.
+    /// `limit` is a budget, which each placement of a block spends by the entities the block holds
+    /// and the attribute texts it adds (one at least). Expansion stops once it is spent, and says
+    /// so, as the read option does at its two million.
     public func expandingBlockReferences(limit: Int = 2_000_000, attributes: Bool = false)
         -> DXF.Drawing
     {

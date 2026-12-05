@@ -46,10 +46,14 @@ struct ExpandingBlockReferencesTests {
 
     /// What differs between reading with the expansion options and reading with none and then
     /// expanding the result, for the one source `read` stands for.
+    ///
+    /// The option route sets `expandBlocks` too unless `blocksOption` is off, which leaves
+    /// `expandAttributes` to expand on its own, as it does.
     static func differences(
-        attributes: Bool, reading read: (DXF.ReadOptions) throws -> DXF.Drawing
+        attributes: Bool, blocksOption: Bool = true,
+        reading read: (DXF.ReadOptions) throws -> DXF.Drawing
     ) throws -> [String] {
-        let option = try read(.init(expandBlocks: true, expandAttributes: attributes))
+        let option = try read(.init(expandBlocks: blocksOption, expandAttributes: attributes))
         let plain = try read(.init())
         let before = Described.of(plain)
         let expanded = plain.expandingBlockReferences(attributes: attributes)
@@ -198,6 +202,19 @@ struct ExpandingBlockReferencesTests {
         other.identities = one.identities
         other.entityLineTypes = ["DASHED"]
         #expect(Self.differences(one, other) == ["entityLineTypes"])
+    }
+
+    @Test("expandAttributes alone expands, as attributes: true does")
+    func attributesOptionAlone() throws {
+        let text = Self.rich().text()
+        #expect(
+            try Self.differences(attributes: true, blocksOption: false) {
+                try DXF.read(text: text, options: $0)
+            } == [])
+        let alone = try DXF.read(text: text, options: .init(expandAttributes: true))
+        let both = try DXF.read(
+            text: text, options: .init(expandBlocks: true, expandAttributes: true))
+        #expect(alone.entities.count == both.entities.count && alone.entities.count > 30)
     }
 
     @Test("the fixtures expand as the option expands them", arguments: fixtureNames, [false, true])
@@ -393,9 +410,32 @@ struct ExpandingBlockReferencesTests {
         inPlace.expandBlockReferences(limit: 50)
         #expect(Self.differences(expanded, inPlace) == [])
         #expect(expanded.warnings == [.expansionTruncated(limit: 50)])
-        #expect(expanded.entities.count > 40 && expanded.entities.count < 100)
+        // One entity a placement, spent from 50: the 51st finds the budget empty.
+        #expect(expanded.entities.count == 50)
         // The default is the read option's: this array is far under it.
         #expect(plain.expandingBlockReferences().entities.count == 10_000)
+    }
+
+    @Test("a reference the limit stopped before is not expanded, and is no longer in skipped")
+    func stoppedReferenceLeavesSkipped() throws {
+        var b = DXFBuilder()
+        b.blocks = [("B", (0, 0), [B.line((0, 0), (1, 0))])]
+        b.entities = [
+            B.insert("B", at: (0, 0)), B.insert("B", at: (5, 0)), B.insert("GONE", at: (9, 0)),
+        ]
+        let plain = try DXF.read(text: b.text())
+        #expect(plain.skipped == ["INSERT": 3])
+        let stopped = plain.expandingBlockReferences(limit: 1)
+        // The first spends the budget; the second is not reached, and the missing one is.
+        #expect(stopped.entities.count == 1)
+        #expect(stopped.skipped == ["INSERT": 1])
+        #expect(
+            stopped.warnings == [
+                .missingBlock(name: "GONE", count: 1), .expansionTruncated(limit: 1),
+            ])
+        let none = plain.expandingBlockReferences(limit: 0)
+        #expect(none.entities.isEmpty && none.skipped == ["INSERT": 1])
+        #expect(none.warnings.contains(.expansionTruncated(limit: 0)))
     }
 
     @Test("a drawing expanded twice holds each entity twice, as the doc comment says")

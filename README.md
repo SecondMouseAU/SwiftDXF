@@ -174,15 +174,17 @@ flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
   `warnings.dropFirst(dwg.warnings.count)` is what the expansion added. A test gives each of the
   six a file and compares the warnings with the read option's.
 - **`dwg` is not changed**, so a caller keeps the drawing with its references and has the expanded
-  one beside it. The method is the non-mutating form, named as `rebuildingDimensions(_:)` is, and
-  `DXF.read` with the option calls it, so the two cannot differ: the mutating
+  one beside it. The method is the non-mutating form, with the `-ing` name of
+  `rebuildingDimensions(_:)`, and `DXF.read` with the option calls it, so the two cannot differ: the mutating
   `expandBlockReferences(limit:attributes:)` it runs stays internal.
 - **`limit` is the read option's size limit**, two million, which the read option has no setting
-  for. It is a budget, not a count of the result: each placement of a block spends the entities
-  it adds (one at least, so an array of an empty block spends it too), and expansion stops once it
-  is spent, so one placement of a large block can pass it by its own size. Pass a smaller one to
-  stop sooner; `expansionTruncated(limit:)` names it. A reference the limit stopped before is not
-  expanded and still leaves `skipped`, as with the read option, so that warning is the one sign.
+  for. It is a budget, not a count of the result: each placement of a block spends the number of
+  entities the block holds, and of the attribute texts the placement adds (one at least, so an
+  array of an empty block spends it too), whether or not every one is carried through, and
+  expansion stops once it is spent, so one placement of a large block can pass it by its own
+  size. Pass a smaller one to stop sooner; `expansionTruncated(limit:)` names it. A reference the
+  limit stopped before is not expanded, yet it is no longer in `skipped`, as with the read
+  option, so that warning is the one sign of it.
 - **Call it on a drawing read without `expandBlocks` or `expandAttributes`.** `dwg.references`
   lists every `INSERT` of the file whether or not it was expanded, and a drawing does not record
   that it was, so a drawing read with either option and expanded again holds each entity, count
