@@ -197,10 +197,10 @@ extension DXF.Dimension {
 
         /// What a piece is to the dimension rebuilt from it.
         ///
-        /// The cases are the ones of SwiftJWW's `RecoveredDimension.Role`, which they map onto one
-        /// to one: ``valueText``, ``valueTextCopy``, ``dimensionLine`` and ``extensionLine`` by
-        /// name, ``endMark`` for its `arrowPoint`. ``circle`` has none there, since a JWW's
-        /// dimensions are rebuilt as linear only.
+        /// The cases are named as SwiftJWW's `RecoveredDimension.Role` names them, ``valueText``,
+        /// ``valueTextCopy``, ``dimensionLine`` and ``extensionLine``, with ``endMark`` for its
+        /// `arrowPoint`. ``circle`` has none there, since a JWW's dimensions are rebuilt as linear
+        /// only. The rules that choose the pieces differ; see the README.
         public enum Role: String, Sendable, Hashable, CaseIterable {
             /// The value text.
             case valueText
