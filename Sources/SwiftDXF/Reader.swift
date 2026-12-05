@@ -163,7 +163,8 @@ extension DXF {
             dwg.warnings = Self.extrusionWarnings(
                 blockTilted.merging(run.tilted, uniquingKeysWith: +))
             if options.expandBlocks || options.expandAttributes {
-                dwg.expandBlockReferences(attributes: options.expandAttributes)
+                // The same call a caller makes on a drawing already read, with its default limit.
+                dwg = dwg.expandingBlockReferences(attributes: options.expandAttributes)
             }
             return dwg
         }

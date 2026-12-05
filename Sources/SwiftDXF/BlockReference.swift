@@ -65,6 +65,9 @@ extension DXF {
         ///
         /// Off by default: a title block then stays out of the entities, and `INSERT` stays in
         /// ``Drawing/skipped``.
+        ///
+        /// A drawing already read is expanded with
+        /// ``Drawing/expandingBlockReferences(limit:attributes:)``, which gives the same drawing.
         public var expandBlocks: Bool
         /// Leave out entities flagged as paper space (group 67).
         ///

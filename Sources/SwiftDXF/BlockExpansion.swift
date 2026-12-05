@@ -1,6 +1,35 @@
 import Foundation
 
 extension DXF.Drawing {
+    /// The drawing with every top-level block reference flattened into ``entities``, as reading
+    /// it with ``ReadOptions/expandBlocks`` gives it.
+    ///
+    /// A file read without the option and expanded with this is the same drawing as the file read
+    /// with it, entity for entity: the same ``identities`` (with ``Identity/via``),
+    /// ``entityLineTypes``, ``textContents``, ``counts`` and ``skipped``. `attributes: true` is
+    /// ``ReadOptions/expandAttributes``. Leaving out paper space (``ReadOptions/skipPaperSpace``)
+    /// is a choice of the read, not of this call.
+    ///
+    /// What the expansion could not do is in ``warnings`` of the returned drawing, as with the
+    /// read option: the drawing's own warnings, then the expansion's (the cases of ``Warning``
+    /// from ``Warning/missingBlock(name:count:)`` on). The call does not throw, and the drawing it
+    /// is called on is not changed.
+    ///
+    /// Call it on a drawing read without ``ReadOptions/expandBlocks`` or
+    /// ``ReadOptions/expandAttributes``. ``references`` lists every `INSERT` whether or not it was
+    /// expanded, so a drawing read with either and expanded again holds each entity twice.
+    ///
+    /// `limit` is a budget, which each placement of a block spends by the entities the block holds
+    /// and the attribute texts it adds (one at least). Expansion stops once it is spent, and says
+    /// so, as the read option does at its two million.
+    public func expandingBlockReferences(limit: Int = 2_000_000, attributes: Bool = false)
+        -> DXF.Drawing
+    {
+        var expanded = self
+        expanded.expandBlockReferences(limit: limit, attributes: attributes)
+        return expanded
+    }
+
     /// Flattens every top-level block reference into ``entities``.
     ///
     /// Nested references, scale, rotation, mirroring and the array form are carried through. An
@@ -16,7 +45,7 @@ extension DXF.Drawing {
     ///
     /// A file can multiply entities without bound (an array of arrays, or a block that holds ten
     /// references to the next), so expansion stops after about `limit` entities and says so.
-    mutating func expandBlockReferences(limit: Int = 2_000_000, attributes: Bool = false) {
+    mutating func expandBlockReferences(limit: Int, attributes: Bool = false) {
         let blockByName = Dictionary(
             blocks.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         let layerTable = Dictionary(
@@ -31,10 +60,19 @@ extension DXF.Drawing {
         let maxDepth = 32
 
         // Assigning `entities` clears the parallel arrays, so they are rebuilt aside and put back.
+        // A drawing read from a file has all three. One built by hand, or changed since, may not:
+        // its entities keep the answers the accessors gave (a position, no line type, no text),
+        // so the entities expanded after them stay in step.
         var newEntities = entities
-        var newIdentities = identities
-        var newLineTypes = entityLineTypes
-        var newTextContents = textContents
+        var newIdentities =
+            identities.count == entities.count
+            ? identities : entities.indices.map { identity(ofEntityAt: $0) }
+        var newLineTypes =
+            entityLineTypes.count == entities.count
+            ? entityLineTypes : [String?](repeating: nil, count: entities.count)
+        var newTextContents =
+            textContents.count == entities.count
+            ? textContents : [DXF.TextContent?](repeating: nil, count: entities.count)
         var newCounts = counts
         var newSkipped = skipped
         var newSkippedByLayer = skippedByLayer
@@ -125,8 +163,9 @@ extension DXF.Drawing {
                 } : []
             let carried = attributes ? ref.attributes.filter { !$0.isInvisible } : []
             let home = DXF.Transform(reference: ref, base: block.basePoint, column: 0, row: 0)
-            for row in 0..<ref.rows {
-                for column in 0..<ref.columns {
+            // The reader gives at least 1; a reference built by hand may not.
+            for row in 0..<max(ref.rows, 1) {
+                for column in 0..<max(ref.columns, 1) {
                     guard budget > 0 else {
                         truncated = true
                         return

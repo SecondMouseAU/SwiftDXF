@@ -151,6 +151,55 @@ locators of the rest. Expansion was checked against `ezdxf` on a drawing with ne
 rotated, mirrored and non-uniformly scaled references: every one of the 56 expanded entities is the
 same curve.
 
+A drawing that is already read is expanded without reading the file again, with
+`expandingBlockReferences(limit:attributes:)`:
+
+```swift
+let dwg = try DXF.read(contentsOf: url)     // the references stay references
+let flat = dwg.expandingBlockReferences()   // the drawing `expandBlocks: true` reads
+flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
+```
+
+- **It is the drawing the read option gives, entity for entity.** The same `entities`, and every
+  array that runs parallel to them (`identities` with their `via` and `blocks`, `entityLineTypes`,
+  `textContents`), `counts`, `skipped` and `skippedByLayer`, and the same `warnings`. A test
+  compares every stored property of a hand-built file (with and without attributes), of each
+  fixture, and, where the corpus is present, of each corpus drawing, read both ways. Pass
+  `attributes: true` for `expandAttributes: true`. Leaving out paper space is a choice of the
+  read (`skipPaperSpace`), which this call neither does nor undoes.
+- **The warnings are in the returned drawing's `warnings`**, as they are for the read option and
+  not in a second value: the drawing's own, in their order, then the expansion's: `missingBlock`,
+  `unsupportedExtrusion`, `blockCycle`, `blockNestingTooDeep`, `expansionTruncated` and
+  `notTransformed`, in the order the read option appends them. The call does not throw, and
+  `warnings.dropFirst(dwg.warnings.count)` is what the expansion added. A test gives each of the
+  six a file and compares the warnings with the read option's.
+- **`dwg` is not changed**, so a caller keeps the drawing with its references and has the expanded
+  one beside it. The method is the non-mutating form, with the `-ing` name of
+  `rebuildingDimensions(_:)`, and `DXF.read` with the option calls it, so the two cannot differ: the mutating
+  `expandBlockReferences(limit:attributes:)` it runs stays internal.
+- **`limit` is the read option's size limit**, two million, which the read option has no setting
+  for. It is a budget, not a count of the result: each placement of a block spends the number of
+  entities the block holds, and of the attribute texts the placement adds (one at least, so an
+  array of an empty block spends it too), whether or not every one is carried through, and
+  expansion stops once it is spent, so one placement of a large block can pass it by its own
+  size. Pass a smaller one to stop sooner; `expansionTruncated(limit:)` names it. A reference the
+  limit stopped before is not expanded, yet it is no longer in `skipped`, as with the read
+  option, so that warning is the one sign of it.
+- **Call it on a drawing read without `expandBlocks` or `expandAttributes`.** `dwg.references`
+  lists every `INSERT` of the file whether or not it was expanded, and a drawing does not record
+  that it was, so a drawing read with either option and expanded again holds each entity, count
+  and warning twice.
+- **A build without optimisation needs stack for deep nesting.** The expansion recurses once for
+  each level of nesting, up to 32. In a debug build a file nested 34 deep (`blockNestingTooDeep`)
+  overflowed a 512 KB stack and fitted in 1 MB (`dxfdump --expand` under `ulimit -s`), and a
+  Swift concurrency thread has 512 KB. `DXF.read` with the option has always done the same; an
+  optimised build was not measured.
+- **A drawing that was not read from a file** (built by hand, or changed since: `identities`,
+  `entityLineTypes` or `textContents` no longer line up with `entities`) keeps the answers it gave
+  for the entities it had (a position as identity, no line type, no text) and gets those of the
+  expanded entities after them, so that the three line up with `entities` again. A reference
+  built by hand with fewer than one row or column is placed once, as the reader reads it.
+
 ### Attributes
 
 The values a block reference carries, such as the drawing number, title and scale a title block is
@@ -676,7 +725,8 @@ It starts from each text that states a number and works out the rest, like Swift
   `.valueNotExplained` warning with its reason. A drawing with `DIMENSION` entities and no loose
   pieces gains nothing and warns of nothing.
 - **Pieces are on the layer of the text** unless `Options(pieceLayers: .any)`, and are read from
-  `entities`: read a drawing with `expandBlocks` when its pieces are in blocks, and with
+  `entities`: read a drawing with `expandBlocks` (or expand it with `expandingBlockReferences()`,
+  before rebuilding) when its pieces are in blocks, and with
   `skipPaperSpace` to leave a sheet's paper space out, as model and paper space are one plane
   here. The text's direction is a preference, not a rule: Jw_cad writes a vertical text's angle as
   5156.62, and an AutoCAD style may keep a text horizontal beside a vertical line. A text is
@@ -788,6 +838,13 @@ changing one does not change the other.
 
 ### Upgrading from 0.6.1
 
+- **`DXF.Drawing` has a new method**, `expandingBlockReferences(limit:attributes:)`, which returns
+  the drawing with its block references flattened, as `ReadOptions(expandBlocks: true)` flattens
+  them on a read (`attributes: true` for `expandAttributes`), so a drawing already read need not be
+  read again. Nothing existing changes: no signature, no enum case, and `DXF.read` expands as it
+  did. The expansion's warnings are in the returned drawing's `warnings`, after the drawing's own,
+  and a drawing read with `expandBlocks` or `expandAttributes` must not be expanded again. See
+  *Block references and paper space*.
 - **`DXF.Dimension.Rebuilt` has a new property**, `roles`, what each of `pieces` is to the
   dimension (`roles[i]` for `pieces[i]`), as a new `DXF.Dimension.Rebuilt.Role` with six cases. It
   is last in `init(pieces:scale:roles:)` and defaulted to none, so existing calls compile
@@ -940,7 +997,7 @@ half turn, so a circle is two segments and a 270 degree arc is two. A `Loop` is 
 | other `ELLIPSE`, `SPLINE` | sampled, then fitted with lines and circular arcs |
 | `TEXT`, `DIMENSION`, `POINT`, `HATCH`, `LEADER` | ignored, with a warning |
 | `TOLERANCE`, `SOLID`, `WIPEOUT`, `3DFACE` | ignored, with an `ignoredEntities` warning for each type |
-| `INSERT` | flattened first when the drawing was read with `expandBlocks: true`; otherwise not read, with a warning |
+| `INSERT` | flattened first when the drawing was read with `expandBlocks: true` or expanded with `expandingBlockReferences()`; otherwise not read, with a warning |
 | unmodelled types | not read, with a warning |
 
 Options (`DXF.Contour.Options`), all tolerances in millimetres:
@@ -980,7 +1037,8 @@ Limits:
 - Geometry is projected onto the XY plane; `z` is ignored.
 - Entities on a tilted plane (an extrusion that is not along z) are read as written, not tipped
   into the drawing plane; see *Extrusion* above. A normal of `(0, 0, -1)` is handled.
-- `INSERT` blocks are flattened only when the drawing was read with `expandBlocks: true`.
+- `INSERT` blocks are flattened only when the drawing was read with `expandBlocks: true` or
+  expanded with `expandingBlockReferences()`.
 - Loops are assumed not to cross. Loops that do are reported (`crossingLoops`) and left unnested.
   Collinear segments that overlap only in part are not merged.
 - Nesting compares bounding boxes pairwise, so it is quadratic in the number of loops (tens of
