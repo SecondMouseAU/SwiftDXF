@@ -261,6 +261,15 @@ struct RebuildPieceRolesTests {
         } else {
             Issue.record("the first dimension has no `rebuilt`")
         }
+        if let rebuilt = result.dimensions.last?.rebuilt {
+            #expect(
+                Self.roles(of: [2, 3], in: rebuilt, of: dwg) == [.extensionLine, .extensionLine])
+            #expect(
+                Self.roles(of: [10, 11, 12, 13], in: rebuilt, of: dwg)
+                    == [.endMark, .endMark, .endMark, .endMark])
+        } else {
+            Issue.record("the second dimension has no `rebuilt`")
+        }
     }
 
     // MARK: a diameter and a radius

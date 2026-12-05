@@ -191,6 +191,7 @@ extension DXF.Dimension {
         /// The rebuilder chose each piece as one of these, so a role is not worked out again from
         /// the geometry. A `Rebuilt` made by ``DXF/Drawing/rebuildingDimensions(_:)`` has as many
         /// roles as pieces; one made with ``init(pieces:scale:roles:)`` and no roles has none.
+        /// The initializer does not check that the counts agree: pair the two only when they do.
         public var roles: [Role]
         /// The real value per drawn unit the value was explained at.
         public var scale: Double
