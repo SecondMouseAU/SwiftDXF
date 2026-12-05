@@ -25,11 +25,11 @@ import SwiftDXF
 // its stacks, for diffing against tools/text_oracle.py (with --skip-paper-space, as ezdxf's
 // modelspace() reads). It cannot be combined with --contours.
 // --rebuild prints the dimensions rebuilt from the loose pieces of each drawing (value texts, dimension
-// lines, extension lines and marks), the scale found for each layer group, and what it could not
-// explain; --scale N states the scale instead of inferring one, and --numbers says how the drawing
-// writes a comma in a number: `thousands` (Jw_cad's `10,439` is 10439), `decimal` (`0,125` is
-// 0.125) or `plain` (a comma is not part of a number). Without it a comma is read every way it can
-// be, and the geometry chooses.
+// lines, extension lines and marks, each with its role), the scale found for each layer group, and
+// what it could not explain; --scale N states the scale instead of inferring one, and --numbers
+// says how the drawing writes a comma in a number: `thousands` (Jw_cad's `10,439` is 10439),
+// `decimal` (`0,125` is 0.125) or `plain` (a comma is not part of a number). Without it a comma is
+// read every way it can be, and the geometry chooses.
 // --header prints the header variables SwiftDXF names (as the drawing has them) and every header
 // variable with its first value, for diffing against tools/oracle.py --header.
 
@@ -256,6 +256,7 @@ func rebuildSummary(for path: String, options: DXF.DimensionRebuild.Options) -> 
                 "text": d.textOverride ?? "", "kind": "\(d.kind)", "layer": d.layer,
                 "measurement": d.measurement ?? 0, "scale": d.rebuilt?.scale ?? 0,
                 "pieces": d.rebuilt?.pieces.map(\.id) ?? [],
+                "roles": d.rebuilt?.roles.map(\.rawValue) ?? [],
             ]
         }
         let scales: [[String: Any]] = result.scales.map {

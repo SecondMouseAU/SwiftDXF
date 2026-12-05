@@ -174,13 +174,19 @@ extension DXF {
             scale: Double
         ) -> Dimension {
             let text = pieces.texts[candidate.text]
-            let identities = ([text.entity] + text.duplicates + candidate.pieces)
-                .reduce(into: [Int]()) { if !$0.contains($1) { $0.append($1) } }
-                .map { drawing.identity(ofEntityAt: $0) }
+            // The value text, its copies, then the geometry, each entity once with the first part
+            // it was given.
+            var seen = Set<Int>()
+            let parts =
+                ([RebuildCandidate.Part(entity: text.entity, role: .valueText)]
+                + text.duplicates.map { RebuildCandidate.Part(entity: $0, role: .valueTextCopy) }
+                + candidate.parts).filter { seen.insert($0.entity).inserted }
             func point(_ p: Point2) -> Point { Point(p.x, p.y) }
             let variables = DimensionStyle.Variables(
                 decimalPlaces: reading.decimals, linearScale: scale)
-            let rebuilt = Dimension.Rebuilt(pieces: identities, scale: scale)
+            let rebuilt = Dimension.Rebuilt(
+                pieces: parts.map { drawing.identity(ofEntityAt: $0.entity) }, scale: scale,
+                roles: parts.map(\.role))
             switch candidate.shape {
             case .linear(let origin, let unit, let start, let end):
                 let a = Point2(origin.x + unit.x * start, origin.y + unit.y * start)

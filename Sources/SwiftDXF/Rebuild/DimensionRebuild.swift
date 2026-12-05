@@ -179,15 +179,51 @@ extension DXF {
 extension DXF.Dimension {
     /// What a dimension was rebuilt from; see ``DXF/DimensionRebuild``.
     public struct Rebuilt: Equatable, Sendable {
-        /// The identities of the entities it was built from: the value text, then the dimension
-        /// line pieces, extension lines and end marks, or the circle or arc.
+        /// The identities of the entities it was built from, each once: the value text, then
+        /// copies of it stored at the same place, then, for a linear dimension, the dimension line
+        /// pieces, extension lines and end marks in the order they come in the drawing, or, for a
+        /// diameter or radius, its line and then the circle or arc.
+        ///
+        /// Read ``roles`` for what each is: the order says only that the value text is first.
         public var pieces: [DXF.Identity]
+        /// What each of ``pieces`` is to the dimension: `roles[i]` is the role of `pieces[i]`.
+        ///
+        /// The rebuilder chose each piece as one of these, so a role is not worked out again from
+        /// the geometry. A `Rebuilt` made by ``DXF/Drawing/rebuildingDimensions(_:)`` has as many
+        /// roles as pieces; one made with ``init(pieces:scale:roles:)`` and no roles has none.
+        /// The initializer does not check that the counts agree: pair the two only when they do.
+        public var roles: [Role]
         /// The real value per drawn unit the value was explained at.
         public var scale: Double
 
-        public init(pieces: [DXF.Identity], scale: Double) {
+        /// What a piece is to the dimension rebuilt from it.
+        ///
+        /// The cases are named as SwiftJWW's `RecoveredDimension.Role` names them, ``valueText``,
+        /// ``valueTextCopy``, ``dimensionLine`` and ``extensionLine``, with ``endMark`` for its
+        /// `arrowPoint`. ``circle`` has none there, since a JWW's dimensions are rebuilt as linear
+        /// only. The rules that choose the pieces differ; see the README.
+        public enum Role: String, Sendable, Hashable, CaseIterable {
+            /// The value text.
+            case valueText
+            /// A copy of the value text, stored again at the same place.
+            case valueTextCopy
+            /// A line along the dimension line, or for a diameter or radius the line across the
+            /// circle or from its centre.
+            case dimensionLine
+            /// A line that meets the dimension line at an end, at more than about 17 degrees to it,
+            /// and is not part of an end mark.
+            case extensionLine
+            /// A mark at an end of the dimension line: a `POINT`, a dot, an arrowhead or a tick,
+            /// of one entity or several.
+            case endMark
+            /// The circle or arc a diameter or radius measures.
+            case circle
+        }
+
+        public init(pieces: [DXF.Identity], scale: Double, roles: [Role] = []) {
             self.pieces = pieces
             self.scale = scale
+            self.roles = roles
         }
     }
 }

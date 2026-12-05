@@ -113,7 +113,14 @@ timestamp: 2026-11-21
   the diameters and radii, and the scale is inferred per layer group. The result is a
   `DXF.DimensionRebuild` (dimensions with `Dimension.rebuilt` set, `ScaleEstimate`s, `Warning`s)
   that `applied(to:)` adds to the drawing; `dxfdump --rebuild` prints it, and
-  `tools/rebuild_corpus.py` summarises a folder of drawings.
+  `tools/rebuild_corpus.py` summarises a folder of drawings. `Dimension.rebuilt` (`Rebuilt`) names
+  the `pieces` a dimension was built from, the value text first, and `roles` says what each is,
+  index aligned: a `Rebuilt.Role` (`valueText`, `valueTextCopy`, `dimensionLine`, `extensionLine`,
+  `endMark`, `circle`) that the rebuilder gives as it picks the piece. The cases are SwiftJWW's
+  `RecoveredDimension.Role` (`endMark` is its `arrowPoint`; `circle` has no counterpart). A piece
+  is carried as a `RebuildCandidate.Part` (entity and role) from `RebuildLinear.swift` and
+  `RebuildRadial.swift` to `Drawing+RebuildDimensions.swift`, which makes the two arrays; an entity
+  chosen for two roles has the first in `Role.precedence`.
 - **Curve fit** (`CurveFit.swift`, `CurveFit+Fitting.swift`): `Entity.fitted(tolerance:source:)`,
   `Spline.fitted(tolerance:source:)` and `Drawing.fittedCurve(at:tolerance:)` turn one `SPLINE` or
   `ELLIPSE` into a `DXF.CurveFit` of `Contour.Segment` pieces (each stamped with the entity's
