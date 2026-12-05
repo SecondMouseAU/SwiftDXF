@@ -12,7 +12,9 @@ extension DXF.DimensionRebuilder {
         var t: Double
         var exact: [Double] = []
         var marked: [Double] = []
-        var entities: [Int] = []
+        /// The entities at this end, each with the part the end took it for: a piece that meets the
+        /// dimension line is an extension line, a mark is an end mark.
+        var parts: [DXF.RebuildCandidate.Part] = []
     }
 
     /// The candidates that read `text` as a span of a dimension line beside it.
@@ -159,14 +161,20 @@ extension DXF.DimensionRebuilder {
                 continue
             }
             if covered(position) {
-                ends.append(End(t: position, exact: [position], entities: [other.entity]))
+                ends.append(
+                    End(
+                        t: position, exact: [position],
+                        parts: [.init(entity: other.entity, role: .extensionLine)]))
             }
         }
         for m in pieces.markGrid.query(wide) {
             let mark = pieces.marks[m]
             guard sameLayer(mark.layer, as: text), perp(mark.at) <= 2 * tol, covered(t(mark.at))
             else { continue }
-            ends.append(End(t: t(mark.at), marked: [t(mark.at)], entities: mark.entities))
+            ends.append(
+                End(
+                    t: t(mark.at), marked: [t(mark.at)],
+                    parts: mark.entities.map { .init(entity: $0, role: .endMark) }))
         }
         guard ends.count >= 2 else { return [] }
 
@@ -177,7 +185,7 @@ extension DXF.DimensionRebuilder {
             if let last = merged.last, end.t - last.t <= 2 * tol {
                 merged[merged.count - 1].exact += end.exact
                 merged[merged.count - 1].marked += end.marked
-                merged[merged.count - 1].entities += end.entities
+                merged[merged.count - 1].parts += end.parts
             } else {
                 merged.append(end)
             }
@@ -203,8 +211,8 @@ extension DXF.DimensionRebuilder {
                 if let nearest = beside.map({ exacts[$0] }).min(by: {
                     abs(merged[$0].t - merged[k].t) < abs(merged[$1].t - merged[k].t)
                 }), abs(merged[nearest].t - merged[k].t) <= pieces.markSize {
-                    merged[nearest].entities += merged[k].entities
-                    merged[k].entities = []
+                    merged[nearest].parts += merged[k].parts
+                    merged[k].parts = []
                     merged[k].marked = []
                 }
             }
@@ -230,14 +238,14 @@ extension DXF.DimensionRebuilder {
                 guard spanIsCovered(from, to, covers: covers, around: tc, text: text) else {
                     continue
                 }
-                var used = Set(merged[i].entities + merged[j].entities)
+                var used = merged[i].parts + merged[j].parts
                 for piece in carrier where piece.hi >= from - tol && piece.lo <= to + tol {
-                    used.insert(piece.entity)
+                    used.append(.init(entity: piece.entity, role: .dimensionLine))
                 }
                 candidates.append(
                     DXF.RebuildCandidate(
                         text: textIndex, length: length, cost: abs(tc - (from + to) / 2) + offset,
-                        key: [], pieces: used.sorted(),
+                        key: [], parts: DXF.RebuildCandidate.Part.resolving(used),
                         shape: .linear(origin: p0, unit: u, start: from, end: to)))
             }
         }

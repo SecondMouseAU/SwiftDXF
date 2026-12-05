@@ -48,7 +48,10 @@ extension DXF.DimensionRebuilder {
                 candidates.append(
                     DXF.RebuildCandidate(
                         text: ti, length: length, cost: distance, key: [1, ci, s],
-                        pieces: [segment.entity, circle.entity], shape: shape))
+                        parts: [
+                            .init(entity: segment.entity, role: .dimensionLine),
+                            .init(entity: circle.entity, role: .circle),
+                        ], shape: shape))
             }
         }
         candidates.sort { $0.cost < $1.cost }

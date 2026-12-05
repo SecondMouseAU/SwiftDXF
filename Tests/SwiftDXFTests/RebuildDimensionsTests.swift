@@ -91,7 +91,9 @@ struct RebuildDimensionsTests {
         _ records: [Record], _ options: DXF.DimensionRebuild.Options = .init()
     ) throws -> (DXF.Drawing, DXF.DimensionRebuild) {
         let dwg = try drawing(records)
-        return (dwg, dwg.rebuildingDimensions(options))
+        let result = dwg.rebuildingDimensions(options)
+        RebuildPieceRolesTests.expectRoles(of: result)
+        return (dwg, result)
     }
 
     // MARK: a chain, however its ends are marked

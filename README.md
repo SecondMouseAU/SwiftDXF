@@ -591,6 +591,7 @@ for d in result.dimensions {
     dwg.displayedMeasurement(of: d)   // 1829.04: that times the scale (`styleOverrides.linearScale`)
     d.rebuilt?.scale                  // 80
     d.rebuilt?.pieces                 // the identities it was built from, the value text first
+    d.rebuilt?.roles                  // what each is to it: .valueText, .dimensionLine, .endMark, ...
 }
 result.scales                         // per layer group: scale 80, 29 supporting, 0 contradicting
 result.warnings                       // each value it could not explain, and what disagrees
@@ -640,6 +641,32 @@ It starts from each text that states a number and works out the rest, like Swift
   (from the centre, or along a leader) is a radius. The symbol is a check: `.symbolDisagrees` says
   where it does not bear the geometry out, or a radius symbol is on a straight dimension (a
   diameter symbol there is ordinary), and the geometry decides.
+- **Roles of the pieces.** `rebuilt.roles[i]` is what `rebuilt.pieces[i]` is to the dimension, in
+  the same order. The rebuilder gives it when it chooses the piece, and does not work it out again
+  from the geometry. `pieces` is as it was: the value text, copies of it, then for a linear
+  dimension the dimension line pieces, extension lines and end marks in the order of the drawing,
+  or for a diameter or radius its line and its circle or arc; each entity is there once. The roles
+  are those of SwiftJWW's `RecoveredDimension.Role`, which map onto them by name but for the arrow
+  point:
+
+  | `Rebuilt.Role` | The piece is | SwiftJWW `Role` |
+  |---|---|---|
+  | `.valueText` | the value text | `valueText` |
+  | `.valueTextCopy` | the same text stored again at the same place | `valueTextCopy` |
+  | `.dimensionLine` | a line along the dimension line; for a diameter or radius, the line across the circle or from its centre | `dimensionLine` |
+  | `.extensionLine` | a line that meets the dimension line at an end and is not parallel to it | `extensionLine` |
+  | `.endMark` | a `POINT`, a dot, an arrowhead or a tick at an end of the dimension line | `arrowPoint` |
+  | `.circle` | the circle or arc a diameter or radius measures | none: a JWW's dimensions are linear |
+
+  What a role does not say: a line is an extension line when it meets the dimension line at an end,
+  as in SwiftJWW, without a test that it runs on past it, so a tick drawn as one line across the
+  dimension line is one too, unless it is part of an end mark (the strokes of an open arrowhead are
+  end marks). An entity chosen as more than one (a polyline drawn as the dimension line and both
+  extension lines) has the first of dimension line, end mark, extension line. The dimension line
+  pieces are those that reach the span, as `pieces` always had them, so the piece of a neighbouring
+  dimension that touches the end of the span is one of its dimension line pieces too.
+  `roles` is empty on a `Rebuilt` made by hand without them (`init(pieces:scale:)`), and has as many
+  roles as `pieces` on one from `rebuildingDimensions()`: check the counts before pairing them.
 - **Marked, and flagged.** Each dimension has `rebuilt` set. A value text that no dimension
   explains, on a layer where one was rebuilt or (an angle, or a value in another unit) beside a
   dimension line, is a
@@ -666,7 +693,7 @@ decimal mark it finds 17 at a scale of 0.08, and told a comma is not part of a n
 It is an inference. It does not rebuild angular or ordinate dimensions, a text on a dimension
 line that is not beside it (a leader), or two scales in one layer group; an arrowhead drawn as a
 filled `SOLID` is not used as an end mark. `dxfdump --rebuild [--scale N] [--numbers thousands|decimal|plain] file.dxf`
-prints the result as JSON. The 2120 and the drawings with real dimensions are checked by tests that
+prints the result as JSON, each dimension's `pieces` with their `roles`. The 2120 and the drawings with real dimensions are checked by tests that
 need the files: `DXF_REBUILD_FILE` (a drawing that gives 29 at 1:80) and `DXF_REBUILD_CORPUS` (a
 folder in which every drawing with real dimensions gains none). `tools/rebuild_corpus.py <folder>`
 prints what each drawing of a folder gives, with totals, as the figures above were taken.
@@ -758,6 +785,13 @@ changing one does not change the other.
 
 ### Upgrading from 0.6.1
 
+- **`DXF.Dimension.Rebuilt` has a new property**, `roles`, what each of `pieces` is to the
+  dimension (`roles[i]` for `pieces[i]`), as a new `DXF.Dimension.Rebuilt.Role` with six cases. It
+  is last in `init(pieces:scale:roles:)` and defaulted to none, so existing calls compile
+  unchanged, and `pieces` is as it was, in the same order. `Rebuilt` is `Equatable`, so one made by
+  hand without roles is not equal to the one `rebuildingDimensions()` makes. No existing enum has a
+  new case. `dxfdump --rebuild` adds `roles` beside `pieces`. See *Rebuilding dimensions from loose
+  pieces*.
 - **A `SOLID` in a file of R12 or earlier takes its elevation as its z.** A record with group 38
   and no z on a corner had `z == 0` before; each such corner now has the elevation, as `ezdxf` reads
   it. A file of R2000 or later is read as before.
