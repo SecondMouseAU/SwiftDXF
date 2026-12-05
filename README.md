@@ -190,10 +190,10 @@ flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
   that it was, so a drawing read with either option and expanded again holds each entity, count
   and warning twice.
 - **A build without optimisation needs stack for deep nesting.** The expansion recurses once for
-  each level of nesting, up to 32, and a debug build takes about 15 KB of stack for each, so a
-  file nested that deep overflows the 512 KB stack of a Swift concurrency thread (a 1 MB stack
-  does not). `DXF.read` with the option has always done the same; the optimised build was not
-  measured.
+  each level of nesting, up to 32. In a debug build a file nested 34 deep (`blockNestingTooDeep`)
+  overflowed a 512 KB stack and fitted in 1 MB (`dxfdump --expand` under `ulimit -s`), and a
+  Swift concurrency thread has 512 KB. `DXF.read` with the option has always done the same; an
+  optimised build was not measured.
 - **A drawing that was not read from a file** (built by hand, or changed since: `identities`,
   `entityLineTypes` or `textContents` no longer line up with `entities`) keeps the answers it gave
   for the entities it had (a position as identity, no line type, no text) and gets those of the

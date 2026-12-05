@@ -334,8 +334,8 @@ struct ExpandingBlockReferencesTests {
         arguments: quickCases)
     func warnings(kind: WarningCase) throws {
         let text = kind.builder().text()
-        // A debug build of the expansion takes about 15 KB of stack for each level of nesting
-        // (the limit is 32), and a test runs on a thread of 512 KB.
+        // A debug build of the expansion nested 34 deep overflows a stack of 512 KB, which is
+        // what a test runs on, and fits in 1 MB.
         let (option, expanded) = try Self.onLargeStack {
             (
                 try DXF.read(text: text, options: .init(expandBlocks: true)),
@@ -349,8 +349,8 @@ struct ExpandingBlockReferencesTests {
 
     @Test("a stop at the size limit is reported as the option reports it, at its two million")
     func sizeLimit() async throws {
-        // Two million places to go through, which a debug build takes about twenty seconds for:
-        // the two reads are made side by side.
+        // Two million places to go through, about 12 seconds of CPU each in a debug build: the
+        // two reads are made side by side.
         let text = WarningCase.sizeLimit.builder().text()
         async let option = Task.detached {
             try DXF.read(text: text, options: .init(expandBlocks: true))
