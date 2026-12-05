@@ -40,6 +40,14 @@ timestamp: 2026-11-21
   reference into the entities (nested blocks, scale, rotation, mirroring, arrays), with the
   references it came through in `Identity.via` and what it could not do in `Drawing.warnings`.
   `ReadOptions(skipPaperSpace:)` leaves out group-67 entities, which `Drawing.paperSpace` counts.
+  `Drawing.expandingBlockReferences(limit:attributes:)` is the same expansion for a drawing already
+  read: the non-mutating form (named as `rebuildingDimensions(_:)`) of the internal mutating
+  `expandBlockReferences(limit:attributes:)` that `DXF.read` calls, so the two cannot differ. Its
+  warnings are appended to the returned drawing's `Drawing.warnings`, as the read option's are.
+  The mutating method rebuilds the three arrays parallel to `entities` (`identities`,
+  `entityLineTypes`, `textContents`) aside, and a drawing whose arrays do not line up with its
+  entities keeps the positional answers for them. `ExpandingBlockReferencesTests` compares every
+  stored property of the two routes.
 - **Attributes** (`Attribute.swift`, `Reader+Attributes.swift`): the `ATTRIB`s that follow an
   `INSERT` with group 66 are `BlockReference.attributes` (tag, value as `TextContent`, position,
   height, rotation, layer, `AttributeFlags`, `Identity`), the `ATTDEF`s of a block are

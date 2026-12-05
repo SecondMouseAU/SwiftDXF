@@ -1,6 +1,32 @@
 import Foundation
 
 extension DXF.Drawing {
+    /// The drawing with every top-level block reference flattened into ``entities``, as reading
+    /// it with ``ReadOptions/expandBlocks`` gives it.
+    ///
+    /// A file read without the option and expanded with this is the same drawing as the file read
+    /// with it, entity for entity: the same ``identities`` (with ``Identity/via``),
+    /// ``entityLineTypes``, ``textContents``, ``counts`` and ``skipped``. `attributes: true` is
+    /// ``ReadOptions/expandAttributes``. Leaving out paper space (``ReadOptions/skipPaperSpace``)
+    /// is a choice of the read, not of this call.
+    ///
+    /// What the expansion could not do is in ``warnings`` of the returned drawing, as with the
+    /// read option: the drawing's own warnings, then the expansion's (the cases of ``Warning``
+    /// from ``Warning/missingBlock(name:count:)`` on). The call does not throw, and the drawing it
+    /// is called on is not changed.
+    ///
+    /// Call it on a drawing read without the option. ``references`` lists every `INSERT` whether
+    /// or not it was expanded, so a drawing read with the option and expanded again holds each
+    /// entity twice. Expansion stops after about `limit` entities, as the read option does at its
+    /// two million.
+    public func expandingBlockReferences(limit: Int = 2_000_000, attributes: Bool = false)
+        -> DXF.Drawing
+    {
+        var expanded = self
+        expanded.expandBlockReferences(limit: limit, attributes: attributes)
+        return expanded
+    }
+
     /// Flattens every top-level block reference into ``entities``.
     ///
     /// Nested references, scale, rotation, mirroring and the array form are carried through. An
@@ -31,10 +57,19 @@ extension DXF.Drawing {
         let maxDepth = 32
 
         // Assigning `entities` clears the parallel arrays, so they are rebuilt aside and put back.
+        // A drawing read from a file has all three. One built by hand, or changed since, may not:
+        // its entities keep the answers the accessors gave (a position, no line type, no text),
+        // so the entities expanded after them stay in step.
         var newEntities = entities
-        var newIdentities = identities
-        var newLineTypes = entityLineTypes
-        var newTextContents = textContents
+        var newIdentities =
+            identities.count == entities.count
+            ? identities : entities.indices.map { identity(ofEntityAt: $0) }
+        var newLineTypes =
+            entityLineTypes.count == entities.count
+            ? entityLineTypes : [String?](repeating: nil, count: entities.count)
+        var newTextContents =
+            textContents.count == entities.count
+            ? textContents : [DXF.TextContent?](repeating: nil, count: entities.count)
         var newCounts = counts
         var newSkipped = skipped
         var newSkippedByLayer = skippedByLayer

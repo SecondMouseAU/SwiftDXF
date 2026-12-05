@@ -12,9 +12,10 @@ import Foundation
 /// section, matching what a tool like *ezdxf*'s `modelspace()` iterates. The `BLOCKS` section is
 /// read for block definitions and `TABLES` for layers, line types and dimension styles. `INSERT` is
 /// read into ``Drawing/references`` and flattened into the entities when
-/// ``ReadOptions/expandBlocks`` is set; its `ATTRIB`s are ``BlockReference/attributes``, a block's
-/// `ATTDEF`s its ``Block/attributeDefinitions``, and ``ReadOptions/expandAttributes`` flattens the
-/// attributes too. An entity written in a coordinate system with a `-z` extrusion is read as its
+/// ``ReadOptions/expandBlocks`` is set, or on a drawing already read by
+/// ``Drawing/expandingBlockReferences(limit:attributes:)``; its `ATTRIB`s are
+/// ``BlockReference/attributes``, a block's `ATTDEF`s its ``Block/attributeDefinitions``, and
+/// ``ReadOptions/expandAttributes`` flattens the attributes too. An entity written in a coordinate system with a `-z` extrusion is read as its
 /// world geometry; one on a tilted plane is read as written and reported in ``Drawing/warnings``.
 ///
 /// ```swift
@@ -218,8 +219,10 @@ public enum DXF {
         public var dimensionDefaults: DimensionStyle.Variables
         /// The `INSERT`s of the `ENTITIES` section, whether or not they were expanded.
         ///
-        /// With ``ReadOptions/expandBlocks`` set the geometry they place is in ``entities``, and
-        /// each expanded entity's ``Identity/via`` names the reference it came through.
+        /// With ``ReadOptions/expandBlocks`` set, or after
+        /// ``expandingBlockReferences(limit:attributes:)``, the geometry they place is in
+        /// ``entities``, and each expanded entity's ``Identity/via`` names the reference it came
+        /// through.
         public var references: [BlockReference]
         /// What a reader did that a consumer should not miss, such as a reference to a block the
         /// file does not define.
