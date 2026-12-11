@@ -641,6 +641,7 @@ for d in result.dimensions {
     d.rebuilt?.scale                  // 80
     d.rebuilt?.pieces                 // the identities it was built from, the value text first
     d.rebuilt?.roles                  // what each is to it: .valueText, .dimensionLine, .endMark, ...
+    d.defPoint2; d.defPoint3          // where it measures from: out along its extension lines
 }
 result.scales                         // per layer group: scale 80, 29 supporting, 0 contradicting
 result.warnings                       // each value it could not explain, and what disagrees
@@ -685,6 +686,27 @@ It starts from each text that states a number and works out the rest, like Swift
   listed as not rebuilt, with the reason. Numbers a text assembler ran
   together (`200 629`) are read as the values they are, so a space as a thousands separator
   (`1 600`) is read as two.
+- **Definition points.** Loose pieces store no reference points, so a linear dimension's
+  `defPoint2` and `defPoint3` are read from its extension lines. Each is square to its end of the
+  dimension line, as far out as the extension line's far end, which is where the measured feature
+  is, less any gap the drawing leaves. `measurement` and `defPoint` are those of the span on the
+  dimension line. An end keeps its **arrow point**, on the dimension line, unless:
+  - a line **square** to the dimension line meets it: its two ends are no farther apart along the
+    dimension line than `Options(tolerance:)`. An oblique line gives nothing, and neither does a
+    mark alone, or a stroke of one;
+  - the line reaches **more than the value text's height** from the dimension line, as an
+    overshoot does not;
+  - it is **clear which side** that is: the line runs past the dimension line by no more than the
+    text height, and at most half as far as it runs the other way. A line that runs more than the
+    text height both ways, as one shared with a dimension stacked beyond does, passes through and
+    says nothing, though another line at the same end still can. Two pieces leaving an end in
+    opposite directions are read together, as one line would be.
+
+  Both ends keep their arrow points where the moved points would measure something else: along a
+  slanted line (`.aligned`) both extension lines must reach the same distance, within the
+  tolerance. An extension line drawn in pieces, broken where another dimension line crosses it, is
+  followed no further than the piece that meets this one, so a point of an outer stacked dimension
+  can lie on an inner dimension line, short of the feature.
 - **Diameters and radii** come from the geometry, not the symbol: a line through the centre of a
   circle or arc that ends on it at both ends is a diameter, and one that ends on it at one end
   (from the centre, or along a leader) is a radius. The symbol is a check: `.symbolDisagrees` says
@@ -835,6 +857,16 @@ changing one does not change the other.
 - **Model space.** The `ENTITIES` section is what `ezdxf`'s `modelspace()` iterates. Paper-space
   entities are counted and can be left out, and `BLOCKS` definitions are read and flattened into the
   entities only on request (see *Block references and paper space*).
+
+### Upgrading from 0.7.0
+
+- **A rebuilt linear dimension's `defPoint2` and `defPoint3` move** out along its extension lines,
+  where it has them: they were its arrow points, on the dimension line. No signature or enum case
+  changes, and `measurement`, `defPoint`, `textPosition`, `rotation`, `kind` and `rebuilt` are as
+  they were. Code that took the dimension line to run from `defPoint2` to `defPoint3` should take
+  it through `defPoint`, along `rotation` (`.linear`) or parallel to that pair (`.aligned`), as for
+  any `DIMENSION`; each arrow point is the definition point's foot on that line. See *Rebuilding
+  dimensions from loose pieces*.
 
 ### Upgrading from 0.6.1
 

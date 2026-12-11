@@ -12,9 +12,14 @@ extension DXF {
     /// and a value text it could not explain is a warning when a dimension line is beside it or a
     /// dimension was rebuilt on its layer.
     ///
-    /// A linear dimension's ``Dimension/defPoint2`` and ``Dimension/defPoint3`` are the ends on its
-    /// dimension line, its arrow points, since loose pieces store no reference points; a diameter
-    /// or radius has its two definition points as a `DIMENSION` does.
+    /// A linear dimension's ``Dimension/defPoint2`` and ``Dimension/defPoint3`` are out along its
+    /// extension lines, as far from the dimension line as their far ends: where the measured
+    /// feature is, less any gap the drawing leaves. An end keeps its arrow point, on the dimension
+    /// line, where no extension line is square to the dimension line or it is not clear which side
+    /// the line comes from, and both keep theirs where moving them would change what they measure
+    /// (the README lists the conditions). ``Dimension/defPoint`` and ``Dimension/measurement`` are
+    /// the dimension line's either way. A diameter or radius has its two definition points as a
+    /// `DIMENSION` does.
     public struct DimensionRebuild: Sendable {
         /// The rebuilt dimensions, in the order of their value texts in the drawing.
         ///

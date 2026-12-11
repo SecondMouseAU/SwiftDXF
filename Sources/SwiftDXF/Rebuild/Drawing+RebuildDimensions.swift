@@ -195,11 +195,21 @@ extension DXF {
                     .truncatingRemainder(dividingBy: 180)
                 let horizontal = min(angle, 180 - angle) <= 0.5
                 let vertical = abs(angle - 90) <= 0.5
+                // The definition points are out along the extension lines only where they still
+                // measure what the arrow points do: the difference of the two distances out, as
+                // far as it lies along the direction measured (all of it for an aligned
+                // dimension), is within the tolerance.
+                let normal = Point2(-unit.y, unit.x)
+                let along = horizontal ? normal.x : (vertical ? normal.y : 1)
+                var (rise, other) = candidate.rises
+                if abs((other - rise) * along) > pieces.tolerance { (rise, other) = (0, 0) }
                 return Dimension(
                     kind: horizontal || vertical ? .linear : .aligned,
                     measurement: candidate.length, textOverride: text.raw,
-                    textPosition: point(text.center), defPoint: point(b), defPoint2: point(a),
-                    defPoint3: point(b), layer: text.layer, color: text.color,
+                    textPosition: point(text.center), defPoint: point(b),
+                    defPoint2: Point(a.x + normal.x * rise, a.y + normal.y * rise),
+                    defPoint3: Point(b.x + normal.x * other, b.y + normal.y * other),
+                    layer: text.layer, color: text.color,
                     rotation: horizontal ? 0 : (vertical ? 90 : nil), styleOverrides: variables,
                     codePage: drawing.codePage, rebuilt: rebuilt)
             case .radial(let kind, let first, let second):
