@@ -198,6 +198,116 @@ struct RebuildDefinitionPointsTests {
         #expect(dimension.defPoint3 == Self.moved)
     }
 
+    // MARK: other dimension lines
+
+    /// An inner dimension from `x = 0` to `20` at `y = -10` and an outer one from `x = 0` to `40`
+    /// at `y = -18`, with `ends` as what is drawn at their ends, and `outer` as the outer value.
+    static func stacked(
+        _ ends: [Record], outer: String = "2000"
+    ) throws -> (inner: DXF.Dimension, result: DXF.DimensionRebuild) {
+        let records =
+            [Rebuild.line((0, -10), (20, -10)), Rebuild.line((0, -18), (40, -18))] + ends
+            + [Rebuild.text("1000", 7, -9.5), Rebuild.text(outer, 27, -17.5)]
+        let (_, result) = try Rebuild.rebuild(records, .init(scale: 50))
+        let inner = try #require(result.dimensions.first { $0.textOverride == "1000" })
+        return (inner, result)
+    }
+
+    @Test("lines that pass an inner dimension line on the way to their feature are followed")
+    func stackedClear() throws {
+        let (inner, result) = try Self.stacked([
+            Rebuild.line((0, 0), (0, -11)), Rebuild.line((20, 0), (20, -11)),
+            Rebuild.line((0, 0), (0, -19)), Rebuild.line((40, 0), (40, -19)),
+        ])
+        let outer = try #require(result.dimensions.last)
+        #expect(inner.defPoint2 == Point(0, 0) && inner.defPoint3 == Point(20, 0))
+        #expect(outer.defPoint2 == Point(0, 0) && outer.defPoint3 == Point(40, 0))
+    }
+
+    @Test(
+        "a line shared with a dimension stacked just beyond gives the inner end nothing",
+        arguments: [
+            // One line, with an overshoot past the outer dimension line.
+            [Rebuild.line((0, -8), (0, -19))],
+            // Without one.
+            [Rebuild.line((0, -8), (0, -18))],
+            // In two pieces, split at the inner dimension line.
+            [Rebuild.line((0, -8), (0, -10)), Rebuild.line((0, -10), (0, -19))],
+            // Drawn once for each dimension, overlapping.
+            [Rebuild.line((0, -8), (0, -11)), Rebuild.line((0, -8), (0, -19))],
+        ])
+    func sharedClose(lines: [Record]) throws {
+        // The feature at the left end is 2 above the inner dimension line, within the text height,
+        // so the shared line runs further to the outer dimension than to its feature.
+        let (inner, result) = try Self.stacked(
+            lines + [Rebuild.line((20, 0), (20, -11)), Rebuild.line((40, 0), (40, -19))])
+        let outer = try #require(result.dimensions.last)
+        #expect(inner.defPoint2 == Point(0, -10))
+        #expect(inner.defPoint3 == Self.moved)
+        #expect(outer.defPoint3 == Point(40, 0))
+    }
+
+    @Test("a value left unexplained has a dimension line all the same")
+    func unexplainedOuter() throws {
+        let (inner, result) = try Self.stacked(
+            [
+                Rebuild.line((0, -8), (0, -19)), Rebuild.line((20, 0), (20, -11)),
+                Rebuild.line((40, 0), (40, -19)),
+            ], outer: "999")
+        #expect(result.dimensions.count == 1 && result.warnings.count == 1)
+        #expect(inner.defPoint2 == Point(0, -10))
+        #expect(inner.defPoint3 == Self.moved)
+    }
+
+    @Test("a point goes no further than a line broken at another dimension line says")
+    func brokenAtDimensionLine() throws {
+        // The outer dimension's line at the left is the inner one's, then a piece of its own.
+        let (inner, result) = try Self.stacked([
+            Rebuild.line((0, 0), (0, -11)), Rebuild.line((0, -10), (0, -19)),
+            Rebuild.line((20, 0), (20, -11)), Rebuild.line((40, 0), (40, -19)),
+        ])
+        let outer = try #require(result.dimensions.last)
+        #expect(inner.defPoint3 == Self.moved)
+        #expect(outer.defPoint2 == Point(0, -18))
+        #expect(outer.defPoint3 == Point(40, 0))
+    }
+
+    @Test(
+        "only a dimension line along this one, at the far end, holds a point back",
+        arguments: [
+            // Level with the feature, but not at this end.
+            [
+                Rebuild.line((100, -1), (120, -1)), Rebuild.point(100, -1),
+                Rebuild.point(120, -1), Rebuild.text("1000", 107, -0.5),
+            ],
+            // The same on the other side of this end.
+            [
+                Rebuild.line((-120, -1), (-100, -1)), Rebuild.point(-120, -1),
+                Rebuild.point(-100, -1), Rebuild.text("1000", -113, -0.5),
+            ],
+            // Further out than the feature.
+            [
+                Rebuild.line((0, 5), (20, 5)), Rebuild.point(0, 5), Rebuild.point(20, 5),
+                Rebuild.text("1000", 7, 5.5),
+            ],
+            // Starting level with the feature, beside this end, but running across.
+            [
+                Rebuild.line((-6, 0), (-6, -20)), Rebuild.point(-6, 0), Rebuild.point(-6, -20),
+                Rebuild.text("1000", -4.5, -13, rotation: 90),
+            ],
+        ])
+    func otherLines(other: [Record]) throws {
+        let own = [
+            Rebuild.line((0, -10), (20, -10)), Rebuild.line((0, 0), (0, -11)), Self.right,
+            Rebuild.text("1000", 7, -9.5),
+        ]
+        let (_, result) = try Rebuild.rebuild(own + other, .init(scale: 50))
+        #expect(result.dimensions.count == 2)
+        let dimension = try #require(result.dimensions.first)
+        #expect(dimension.defPoint2 == Point(0, 0))
+        #expect(dimension.defPoint3 == Self.moved)
+    }
+
     // MARK: where moving would change what is measured
 
     /// A point `along` a line at 30 degrees and `off` it to the left.

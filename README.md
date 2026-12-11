@@ -698,15 +698,21 @@ It starts from each text that states a number and works out the rest, like Swift
     overshoot does not;
   - it is **clear which side** that is: the line runs past the dimension line by no more than the
     text height, and at most half as far as it runs the other way. A line that runs more than the
-    text height both ways, as one shared with a dimension stacked beyond does, passes through and
-    says nothing, though another line at the same end still can. Two pieces leaving an end in
-    opposite directions are read together, as one line would be.
+    text height both ways passes through and says nothing, though another line at the same end
+    still can. Two pieces leaving an end in opposite directions are read together, as one line
+    would be;
+  - its far end is not at **another dimension line**: on it, or past it by no more than the text
+    height. A line that ends so is shared with a dimension stacked there, or is a piece of a line
+    broken there, and does not say where the feature is. The lines of the rebuilt dimensions
+    count, and the line nearest each value left unexplained.
 
   Both ends keep their arrow points where the moved points would measure something else: along a
   slanted line (`.aligned`) both extension lines must reach the same distance, within the
-  tolerance. An extension line drawn in pieces, broken where another dimension line crosses it, is
-  followed no further than the piece that meets this one, so a point of an outer stacked dimension
-  can lie on an inner dimension line, short of the feature.
+  tolerance. A line shared by neighbouring dimensions of a chain is the extension line of both,
+  and gives both the same point. Two limits: an extension line in pieces is followed no further
+  than the piece that meets this dimension line, so one broken elsewhere than at a dimension line
+  puts the point at the break; and a line shared with a dimension whose line is not known (its
+  value is an angle, or is not read) cannot be told from an extension line.
 - **Diameters and radii** come from the geometry, not the symbol: a line through the centre of a
   circle or arc that ends on it at both ends is a diameter, and one that ends on it at one end
   (from the centre, or along a leader) is a radius. The symbol is a check: `.symbolDisagrees` says

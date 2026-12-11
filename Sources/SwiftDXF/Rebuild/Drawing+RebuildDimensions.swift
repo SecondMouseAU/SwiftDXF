@@ -114,12 +114,19 @@ extension DXF {
             }
             chosen.sort { $0.candidate.text < $1.candidate.text }
 
+            // The lines no definition point may go out to: those of the dimensions, and the one
+            // nearest each value left unexplained.
+            let lines =
+                chosen.compactMap(\.candidate.span)
+                + candidates.indices.filter { !usedTexts.contains($0) }
+                .compactMap { candidates[$0].lazy.compactMap(\.span).first }
+
             var warnings: [DimensionRebuild.Warning] = []
             var dimensions: [Dimension] = []
             for item in chosen {
                 let text = pieces.texts[item.candidate.text]
                 let scale = scaleOfGroup[Self.group(of: text.layer)] ?? 1
-                let dimension = build(item.candidate, item.reading, scale: scale)
+                let dimension = build(item.candidate, item.reading, scale: scale, lines: lines)
                 // A diameter symbol on a straight dimension is ordinary drafting; a radius symbol
                 // on one, or either symbol the circle contradicts, is not.
                 let disagrees: Bool
@@ -171,7 +178,7 @@ extension DXF {
 
         private func build(
             _ candidate: RebuildCandidate, _ reading: DimensionRebuild.Value.Reading,
-            scale: Double
+            scale: Double, lines: [(Point2, Point2)]
         ) -> Dimension {
             let text = pieces.texts[candidate.text]
             // The value text, its copies, then the geometry, each entity once with the first part
@@ -201,7 +208,10 @@ extension DXF {
                 // dimension), is within the tolerance.
                 let normal = Point2(-unit.y, unit.x)
                 let along = horizontal ? normal.x : (vertical ? normal.y : 1)
-                var (rise, other) = candidate.rises
+                var rise = short(
+                    of: lines, candidate.rises.start, from: a, normal: normal, height: text.height)
+                var other = short(
+                    of: lines, candidate.rises.end, from: b, normal: normal, height: text.height)
                 if abs((other - rise) * along) > pieces.tolerance { (rise, other) = (0, 0) }
                 return Dimension(
                     kind: horizontal || vertical ? .linear : .aligned,
@@ -219,6 +229,34 @@ extension DXF {
                     defPoint4: point(second), layer: text.layer, color: text.color,
                     styleOverrides: variables, codePage: drawing.codePage, rebuilt: rebuilt)
             }
+        }
+
+        /// `rise`, or zero when the far end it names, out from `end`, is at one of `lines` that
+        /// runs along the dimension line: on it, or past it by no more than `height`.
+        ///
+        /// A line that ends so runs to that other dimension line and not to a feature: it is
+        /// shared with a dimension stacked there, or is a piece of a line broken there.
+        private func short(
+            of lines: [(Point2, Point2)], _ rise: Double, from end: Point2, normal: Point2,
+            height: Double
+        ) -> Double {
+            let tolerance = pieces.tolerance
+            let blocked =
+                rise != 0
+                && lines.contains { a, b in
+                    let length = a.distance(to: b)
+                    let unit = Point2((b.x - a.x) / length, (b.y - a.y) / length)
+                    let across = unit.x * normal.x + unit.y * normal.y
+                    let along = (end.x - a.x) * unit.x + (end.y - a.y) * unit.y
+                    // How far out the other line is, towards the far end.
+                    let out =
+                        ((a.x - end.x) * normal.x + (a.y - end.y) * normal.y)
+                        * (rise < 0 ? -1 : 1)
+                    return abs(across) <= 0.01 && along >= -tolerance
+                        && along <= length + tolerance && abs(rise) >= out - tolerance
+                        && abs(rise) <= out + height
+                }
+            return blocked ? 0 : rise
         }
     }
 }
