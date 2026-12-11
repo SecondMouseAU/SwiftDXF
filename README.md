@@ -704,15 +704,17 @@ It starts from each text that states a number and works out the rest, like Swift
   - its far end is not at **another dimension line**: on it, or past it by no more than the text
     height. A line that ends so is shared with a dimension stacked there, or is a piece of a line
     broken there, and does not say where the feature is. The lines of the rebuilt dimensions
-    count, and the line nearest each value left unexplained.
+    count, and every line that a value not rebuilt may be on, an angle or another unit among them.
+    One of those can be an object edge beside the value, and an extension line that ends on it
+    then keeps its arrow point.
 
   Both ends keep their arrow points where the moved points would measure something else: along a
   slanted line (`.aligned`) both extension lines must reach the same distance, within the
   tolerance. A line shared by neighbouring dimensions of a chain is the extension line of both,
   and gives both the same point. Two limits: an extension line in pieces is followed no further
   than the piece that meets this dimension line, so one broken elsewhere than at a dimension line
-  puts the point at the break; and a line shared with a dimension whose line is not known (its
-  value is an angle, or is not read) cannot be told from an extension line.
+  puts the point at the break; and a line shared with a dimension whose value does not start with
+  a number (`(40)`, `REF`), or that has none, cannot be told from an extension line.
 - **Diameters and radii** come from the geometry, not the symbol: a line through the centre of a
   circle or arc that ends on it at both ends is a diameter, and one that ends on it at one end
   (from the centre, or along a leader) is a radius. The symbol is a check: `.symbolDisagrees` says
