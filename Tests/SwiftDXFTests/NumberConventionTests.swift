@@ -226,7 +226,8 @@ struct NumberConventionTests {
         #expect(withComma == 17)
     }
 
-    /// The README's figures for the 2120 (a Jw_cad export, 1:80): set `DXF_REBUILD_FILE`.
+    /// The README's figures for the 2120 at 1:80: set `DXF_REBUILD_FILE` to the DXF of its loose
+    /// pieces that SwiftJWW writes from the JWW.
     @Test(
         "the 2120 rebuilds as the README says under each convention",
         .enabled(if: ProcessInfo.processInfo.environment["DXF_REBUILD_FILE"] != nil))

@@ -246,8 +246,8 @@ struct RebuildRobustnessTests {
         #expect(result.dimensions.map(\.textOverride) == ["1000", "1500", "750"])
     }
 
-    @Test("Jw_cad writes the angle of a vertical text as 5156.62, and the dimension is still found")
-    func jwcadRotation() throws {
+    @Test("a vertical text's angle written as 5156.62 does not stop its dimension being found")
+    func wrongRotation() throws {
         var records = Rebuild.chain(scale: 80, lengths: [20, 30], layer: "14")
         records += [
             Rebuild.line((0, 100), (0, 120), layer: "14"),

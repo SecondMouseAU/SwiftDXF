@@ -30,7 +30,7 @@ extension DXF.DimensionRebuilder {
 
         // The lines beside the text. The way the text runs is a preference, not a rule: a
         // horizontal text may stand beside a vertical line, and an exporter may write the angle
-        // wrongly (Jw_cad writes 5156.62 for 90 degrees).
+        // wrongly (SwiftJWW before 1.3.0 wrote 5156.62 for 90 degrees).
         var lines: [(seed: Int, distance: Double, turn: Double)] = []
         for s in pieces.segmentGrid.query(window) {
             let segment = pieces.segments[s]
