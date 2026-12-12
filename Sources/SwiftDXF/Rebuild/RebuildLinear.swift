@@ -15,6 +15,16 @@ extension DXF.DimensionRebuilder {
         /// The entities at this end, each with the part the end took it for: a piece that meets the
         /// dimension line is an extension line, a mark is an end mark.
         var parts: [DXF.RebuildCandidate.Part] = []
+        /// The lines at this end that are square to the dimension line.
+        var reaches: [Reach] = []
+    }
+
+    /// How far a line square to the dimension line runs from it, to the left of the direction of
+    /// the dimension line and to the right of it.
+    private struct Reach {
+        var entity: Int
+        var left: Double
+        var right: Double
     }
 
     /// The candidates that read `text` as a span of a dimension line beside it.
@@ -161,10 +171,16 @@ extension DXF.DimensionRebuilder {
                 continue
             }
             if covered(position) {
-                ends.append(
-                    End(
-                        t: position, exact: [position],
-                        parts: [.init(entity: other.entity, role: .extensionLine)]))
+                var end = End(
+                    t: position, exact: [position],
+                    parts: [.init(entity: other.entity, role: .extensionLine)])
+                // Square: its two ends are no farther apart along the line than pieces that meet.
+                if abs(dot(u, minus(other.b, other.a))) <= tol {
+                    end.reaches = [
+                        Reach(entity: other.entity, left: max(0, d1, d2), right: max(0, -d1, -d2))
+                    ]
+                }
+                ends.append(end)
             }
         }
         for m in pieces.markGrid.query(wide) {
@@ -186,6 +202,7 @@ extension DXF.DimensionRebuilder {
                 merged[merged.count - 1].exact += end.exact
                 merged[merged.count - 1].marked += end.marked
                 merged[merged.count - 1].parts += end.parts
+                merged[merged.count - 1].reaches += end.reaches
             } else {
                 merged.append(end)
             }
@@ -220,6 +237,7 @@ extension DXF.DimensionRebuilder {
         merged.removeAll { $0.exact.isEmpty && $0.marked.isEmpty }
         guard merged.count >= 2 else { return [] }
 
+        let rises = merged.map { rise(at: $0, height: text.height) }
         let tc = t(text.center)
         let offset = perp(text.center)
         var candidates: [DXF.RebuildCandidate] = []
@@ -246,10 +264,32 @@ extension DXF.DimensionRebuilder {
                     DXF.RebuildCandidate(
                         text: textIndex, length: length, cost: abs(tc - (from + to) / 2) + offset,
                         key: [], parts: DXF.RebuildCandidate.Part.resolving(used),
-                        shape: .linear(origin: p0, unit: u, start: from, end: to)))
+                        shape: .linear(origin: p0, unit: u, start: from, end: to),
+                        rises: (rises[i], rises[j])))
             }
         }
         return candidates
+    }
+
+    /// How far the extension line of `end` runs from the dimension line, positive to the left of
+    /// its direction.
+    ///
+    /// Zero when there is no extension line there, or it is not clear which side it comes from.
+    /// `height` is that of the value text, the most an extension line runs past its dimension line.
+    private func rise(at end: End, height: Double) -> Double {
+        // A piece of the end mark, such as a stroke of an arrowhead, is no extension line.
+        let marks = Set(end.parts.filter { $0.role == .endMark }.map(\.entity))
+        var left = 0.0
+        var right = 0.0
+        for reach in end.reaches where !marks.contains(reach.entity) {
+            // A line that runs far both ways passes through and does not say which side is meant.
+            if reach.left > height, reach.right > height { continue }
+            left = max(left, reach.left)
+            right = max(right, reach.right)
+        }
+        let (far, past) = (max(left, right), min(left, right))
+        guard far > height, past <= height, far >= 2 * past else { return 0 }
+        return left > right ? left : -right
     }
 
     /// The index of the first of `covers`, which are in order and apart, that ends at or after

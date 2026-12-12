@@ -119,7 +119,9 @@ timestamp: 2026-11-21
   value text: `RebuildValue.swift` reads the number (a comma as a decimal mark or thousands
   separator, or as `Options(numbers:)` says), `RebuildPieces.swift` collects the texts, segments, circles and end marks,
   `RebuildLinear.swift` finds the spans of a dimension line beside a text, `RebuildRadial.swift`
-  the diameters and radii, and the scale is inferred per layer group. The result is a
+  the diameters and radii, and the scale is inferred per layer group. A linear dimension's
+  definition points are out along its extension lines where one is square to its end and runs to
+  one side (`rise` in `RebuildLinear.swift`; the README lists the conditions). The result is a
   `DXF.DimensionRebuild` (dimensions with `Dimension.rebuilt` set, `ScaleEstimate`s, `Warning`s)
   that `applied(to:)` adds to the drawing; `dxfdump --rebuild` prints it, and
   `tools/rebuild_corpus.py` summarises a folder of drawings. `Dimension.rebuilt` (`Rebuilt`) names

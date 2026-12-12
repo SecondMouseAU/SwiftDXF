@@ -43,6 +43,9 @@ extension DXF {
         /// The entities the geometry is made of, each with the part the rebuilder took it for.
         var parts: [Part]
         var shape: Shape
+        /// For a span, how far the extension line at its `start` and at its `end` runs from the
+        /// dimension line, positive to the left of `unit`; zero where there is none to follow.
+        var rises: (start: Double, end: Double) = (0, 0)
 
         /// The ends of a span of a dimension line, or `nil` for a diameter or a radius.
         var span: (DXF.Point2, DXF.Point2)? {

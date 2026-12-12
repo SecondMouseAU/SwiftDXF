@@ -37,16 +37,19 @@ extension DXF {
             // texts that cannot be rebuilt (a part number such as `7021N13`) are only listed on
             // the layer of a dimension.
             var beside = Set<Int>()
+            // A value that cannot be rebuilt may be on a dimension line all the same.
+            var unsupportedSpans: [(Point2, Point2)] = []
             for (ti, text) in pieces.texts.enumerated() {
-                switch text.value.unsupported {
-                case nil:
+                guard let unsupported = text.value.unsupported else {
                     candidates[ti] = linearCandidates(ti) + radialCandidates(ti)
-                case .angular?, .unit?:
-                    if !linearCandidates(ti).isEmpty || !radialCandidates(ti).isEmpty {
-                        beside.insert(ti)
-                    }
-                default:
-                    break
+                    continue
+                }
+                let linear = linearCandidates(ti)
+                unsupportedSpans += linear.compactMap(\.span)
+                if unsupported == .angular || unsupported == .unit,
+                    !linear.isEmpty || !radialCandidates(ti).isEmpty
+                {
+                    beside.insert(ti)
                 }
             }
 
@@ -114,12 +117,20 @@ extension DXF {
             }
             chosen.sort { $0.candidate.text < $1.candidate.text }
 
+            // The lines no definition point may go out to: those of the dimensions, and every
+            // one that a value not rebuilt may be on.
+            let lines = DimensionLines(
+                chosen.compactMap(\.candidate.span)
+                    + candidates.indices.filter { !usedTexts.contains($0) }
+                    .flatMap { candidates[$0].compactMap(\.span) } + unsupportedSpans,
+                cell: pieces.segmentGrid.cell)
+
             var warnings: [DimensionRebuild.Warning] = []
             var dimensions: [Dimension] = []
             for item in chosen {
                 let text = pieces.texts[item.candidate.text]
                 let scale = scaleOfGroup[Self.group(of: text.layer)] ?? 1
-                let dimension = build(item.candidate, item.reading, scale: scale)
+                let dimension = build(item.candidate, item.reading, scale: scale, lines: lines)
                 // A diameter symbol on a straight dimension is ordinary drafting; a radius symbol
                 // on one, or either symbol the circle contradicts, is not.
                 let disagrees: Bool
@@ -171,7 +182,7 @@ extension DXF {
 
         private func build(
             _ candidate: RebuildCandidate, _ reading: DimensionRebuild.Value.Reading,
-            scale: Double
+            scale: Double, lines: DimensionLines
         ) -> Dimension {
             let text = pieces.texts[candidate.text]
             // The value text, its copies, then the geometry, each entity once with the first part
@@ -195,11 +206,29 @@ extension DXF {
                     .truncatingRemainder(dividingBy: 180)
                 let horizontal = min(angle, 180 - angle) <= 0.5
                 let vertical = abs(angle - 90) <= 0.5
+                // The definition points are out along the extension lines only where they still
+                // measure what the arrow points do: the difference of the two distances out, as
+                // far as it lies along the direction measured (all of it for an aligned
+                // dimension), is within the tolerance.
+                let normal = Point2(-unit.y, unit.x)
+                let along = horizontal ? normal.x : (vertical ? normal.y : 1)
+                // A far end at another dimension line is not at a feature.
+                func clear(_ rise: Double, from end: Point2) -> Double {
+                    let held = lines.holds(
+                        rise, from: end, normal: normal, height: text.height,
+                        tolerance: pieces.tolerance)
+                    return held ? 0 : rise
+                }
+                var rise = clear(candidate.rises.start, from: a)
+                var other = clear(candidate.rises.end, from: b)
+                if abs((other - rise) * along) > pieces.tolerance { (rise, other) = (0, 0) }
                 return Dimension(
                     kind: horizontal || vertical ? .linear : .aligned,
                     measurement: candidate.length, textOverride: text.raw,
-                    textPosition: point(text.center), defPoint: point(b), defPoint2: point(a),
-                    defPoint3: point(b), layer: text.layer, color: text.color,
+                    textPosition: point(text.center), defPoint: point(b),
+                    defPoint2: Point(a.x + normal.x * rise, a.y + normal.y * rise),
+                    defPoint3: Point(b.x + normal.x * other, b.y + normal.y * other),
+                    layer: text.layer, color: text.color,
                     rotation: horizontal ? 0 : (vertical ? 90 : nil), styleOverrides: variables,
                     codePage: drawing.codePage, rebuilt: rebuilt)
             case .radial(let kind, let first, let second):
@@ -208,6 +237,48 @@ extension DXF {
                     textPosition: point(text.center), defPoint: point(first),
                     defPoint4: point(second), layer: text.layer, color: text.color,
                     styleOverrides: variables, codePage: drawing.codePage, rebuilt: rebuilt)
+            }
+        }
+    }
+
+    /// The lines that run as dimension lines, found by where they are.
+    private struct DimensionLines {
+        private let lines: [(Point2, Point2)]
+        private var grid: RebuildPieces.Grid
+
+        init(_ lines: [(Point2, Point2)], cell: Double) {
+            self.lines = lines
+            grid = RebuildPieces.Grid(cell: cell)
+            for (index, line) in lines.enumerated() {
+                grid.insert(index, RebuildPieces.bounds([line.0, line.1]))
+            }
+        }
+
+        /// Whether the point `rise` out from `end` along `normal` is at one of the lines that
+        /// runs along the dimension line there: on it, or past it by no more than `height`.
+        ///
+        /// A line that ends so runs to that other dimension line and not to a feature: it is
+        /// shared with a dimension stacked there, or is a piece of a line broken there.
+        func holds(
+            _ rise: Double, from end: Point2, normal: Point2, height: Double, tolerance: Double
+        ) -> Bool {
+            guard rise != 0 else { return false }
+            let far = Point2(end.x + normal.x * rise, end.y + normal.y * rise)
+            let near = height + tolerance
+            let window = Box2(
+                min: Point2(far.x - near, far.y - near), max: Point2(far.x + near, far.y + near))
+            return grid.query(window).contains { index in
+                let (a, b) = lines[index]
+                let length = a.distance(to: b)
+                let unit = Point2((b.x - a.x) / length, (b.y - a.y) / length)
+                let along = (end.x - a.x) * unit.x + (end.y - a.y) * unit.y
+                // How far out the other line is beside this end, towards the far end.
+                let out =
+                    ((a.x + unit.x * along - end.x) * normal.x
+                        + (a.y + unit.y * along - end.y) * normal.y) * (rise < 0 ? -1 : 1)
+                return abs(unit.x * normal.x + unit.y * normal.y) <= 0.01 && along >= -tolerance
+                    && along <= length + tolerance && abs(rise) >= out - tolerance
+                    && abs(rise) <= out + height
             }
         }
     }
