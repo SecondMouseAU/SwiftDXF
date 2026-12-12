@@ -528,7 +528,8 @@ struct RebuildDimensionsTests {
         #expect(checked > 0, "no drawing with dimensions in \(folder)")
     }
 
-    /// The 2120 acceptance: set `DXF_REBUILD_FILE` to a Jw_cad export or the drawing of a PDF.
+    /// The 2120 acceptance: set `DXF_REBUILD_FILE` to SwiftJWW's DXF of the JWW's loose pieces, or
+    /// to the drawing of a PDF saved as DXF.
     @Test(
         "the 2120 gives 29 dimensions at 1:80",
         .enabled(if: ProcessInfo.processInfo.environment["DXF_REBUILD_FILE"] != nil))

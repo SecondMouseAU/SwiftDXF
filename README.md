@@ -728,18 +728,22 @@ It starts from each text that states a number and works out the rest, like Swift
   `entities`: read a drawing with `expandBlocks` (or expand it with `expandingBlockReferences()`,
   before rebuilding) when its pieces are in blocks, and with
   `skipPaperSpace` to leave a sheet's paper space out, as model and paper space are one plane
-  here. The text's direction is a preference, not a rule: Jw_cad writes a vertical text's angle as
-  5156.62, and an AutoCAD style may keep a text horizontal beside a vertical line. A text is
-  placed from its insertion point (the left of the baseline for a `TEXT`, the top left for an
-  `MTEXT`) and its length is estimated from its characters: justification is not read.
+  here. The text's direction is a preference, not a rule: a writer may get it wrong (SwiftJWW
+  before 1.3.0 wrote a vertical text's angle as 5156.62), and an AutoCAD style may keep a text
+  horizontal beside a vertical line. A text is placed from its insertion point (the left of the
+  baseline for a `TEXT`, the top left for an `MTEXT`) and its length is estimated from its
+  characters: justification is not read.
 
-On Jw_cad's own DXF export of the 2120 it gives all 29 dimensions at 1:80 with all 29 supporting,
-the same values SwiftJWW gives for the JWW. So it does for a DXF of the JWW's loose pieces, and for
-the PDF through OCCTSwiftPDF, whose positions are noisy to about 0.1 mm: 29 at 1:80 (the least
-squares scale is 80.04). Over 2,855 DXF files on one machine, the 38 that have real
-dimensions (22 of them McMaster-Carr sheets) gained none, 35 of them with no warning and 3 with
-warnings for numbers beside lines, and the other Jw_cad railway drawings (`dd12`,
-`ka2000`, `tmf1`, `to1`) found 1:80. On the 2120, 17 of the 29 values carry a comma: with
+The DXF of the 2120 measured here is `2120_from_2120j.dxf`, which SwiftJWW 1.2.1 wrote from
+`2120.jww` as loose pieces (it begins `999 SwiftJWW`); there is no Jw_cad export of the 2120. It
+gives all 29 dimensions at 1:80 with all 29 supporting, the same values SwiftJWW gives for the JWW,
+so it checks the rebuild against SwiftJWW's reading of the drawing and not against another writer's.
+A PDF of the drawing (Acrobat PDFWriter, from a `2120.JWC`), read by OCCTSwiftPDF, is a second
+writer's output: 29 at 1:80 (the least squares scale is 80.04), its positions noisy to about 0.1 mm.
+Over 2,855 DXF files on one machine, the 38 that have real dimensions (22 of them McMaster-Carr
+sheets) gained none, 35 of them with no warning and 3 with warnings for numbers beside lines, and
+SwiftJWW's DXFs of the other Jw_cad railway drawings (`dd12`, `ka2000`, `tmf1`, `to1`) found 1:80.
+On the 2120, 17 of the 29 values carry a comma: with
 `Options(numbers: .commaSeparatesThousands)` the result is the same 29 at 1:80; told a comma is a
 decimal mark it finds 17 at a scale of 0.08, and told a comma is not part of a number, 12.
 

@@ -170,7 +170,7 @@ struct ExpandingBlockReferencesTests {
         #expect(try Self.differences(text: text, attributes: attributes) == [])
 
         // The drawing is not vacuous: the references placed their entities, and the dimension
-        // in a block is where OCCTDesignLoop reads it, as `8E/31`.
+        // in a block is where a consumer reads it, as `8E/31`.
         let plain = try DXF.read(text: text)
         let expanded = plain.expandingBlockReferences(attributes: attributes)
         #expect(plain.entities.count == 2 && plain.references.count == 5)
