@@ -4,7 +4,8 @@ extension DXF {
     /// A `SPLINE` entity: the raw NURBS data as stored in the file, plus flattening helpers.
     ///
     /// Groups: degree 71, flags 70, control points 10/20/30, knots 40, weights 41, fit points
-    /// 11/21/31. Malformed data never traps; see ``flattened(tolerance:)`` for the fallbacks.
+    /// 11/21/31, start tangent 12/22/32, end tangent 13/23/33. Malformed data never traps; see
+    /// ``flattened(tolerance:)`` for the fallbacks.
     public struct Spline: Equatable, Sendable {
         /// Polynomial degree (group 71).
         public var degree: Int
@@ -19,10 +20,19 @@ extension DXF {
         public var fitPoints: [Point]
         public var layer: String
         public var color: Int
+        /// The direction of the curve at its start (groups 12, 22, 32), as written.
+        ///
+        /// `nil` when the file has none, or writes all zeros, which states no direction.
+        public var startTangent: Point?
+        /// The direction of the curve at its end (groups 13, 23, 33), as written.
+        ///
+        /// `nil` when the file has none, or writes all zeros, which states no direction.
+        public var endTangent: Point?
 
         public init(
             degree: Int, flags: Int = 0, controlPoints: [Point] = [], knots: [Double] = [],
-            weights: [Double] = [], fitPoints: [Point] = [], layer: String = "0", color: Int = 256
+            weights: [Double] = [], fitPoints: [Point] = [], layer: String = "0", color: Int = 256,
+            startTangent: Point? = nil, endTangent: Point? = nil
         ) {
             self.degree = degree
             self.flags = flags
@@ -32,6 +42,16 @@ extension DXF {
             self.fitPoints = fitPoints
             self.layer = layer
             self.color = color
+            self.startTangent = startTangent
+            self.endTangent = endTangent
+        }
+
+        /// `vector` as a tangent: `nil` when it is absent, all zeros or not finite.
+        static func tangent(_ vector: Point?) -> Point? {
+            guard let v = vector, v.x.isFinite, v.y.isFinite, v.z.isFinite,
+                v.x != 0 || v.y != 0 || v.z != 0
+            else { return nil }
+            return v
         }
 
         /// Flag bit 1: the spline is closed.
@@ -92,7 +112,7 @@ extension DXF {
         ///   periodic knots alike. A closed spline whose last point differs from its first gets
         ///   the first point appended.
         /// - No control points: a uniform Catmull-Rom curve through the fit points is used. This
-        ///   approximates the curve, it does not reproduce a file's tangent data.
+        ///   approximates the curve, and does not use ``startTangent`` or ``endTangent``.
         /// - Fewer than two usable points: the points available are returned unchanged.
         public func flattened(tolerance: Double) -> [Point] {
             let tol = tolerance.isFinite && tolerance > 0 ? tolerance : 1e-6
