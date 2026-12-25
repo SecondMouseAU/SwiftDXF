@@ -370,6 +370,7 @@ def header_summary(path):
             "dimPost": text("$DIMPOST", 1, trim=False),
             "dimAUnit": integer("$DIMAUNIT"),
             "dimADec": integer("$DIMADEC"),
+            "dimRnd": real("$DIMRND", 40),
         },
         "variables": variables,
     }

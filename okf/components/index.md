@@ -22,7 +22,8 @@ timestamp: 2026-11-21
   name as a `DXF.HeaderVariable` (its group-coded values as written, with `value(code)`, `.integer`,
   `.real` and `point` to read them), built in one pass by `readHeaderVariables()`. The named
   properties are read from it: `version`, `codePage`, `insUnits`, `extMin`/`extMax`,
-  `dimensionDefaults` (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`, `$DIMAUNIT`, `$DIMADEC`) and
+  `dimensionDefaults` (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`, `$DIMAUNIT`, `$DIMADEC`,
+  `$DIMRND`) and
   `measurement`
   (`$MEASUREMENT`), `currentDimensionStyleName` (`$DIMSTYLE`, with `currentDimensionStyle` the
   record), `dimensionScale` (`$DIMSCALE`), `linearUnitFormat` (`$LUNITS`), `linearUnitPrecision`
@@ -113,7 +114,10 @@ timestamp: 2026-11-21
   `displayedMeasurement(of:)` applies `DIMLFAC` to a length and not to an angle. The style
   variables include `DIMAUNIT` and `DIMADEC` (`angleUnitCode`, `angleDecimalPlaces`, with
   `angleUnit: DXF.DimensionStyle.AngleUnit?` and `effectiveAngleDecimalPlaces`), which say what an
-  angle is shown in; `DimensionText(_:angleUnit:)`, `Dimension.text(angleUnit:)` and
+  angle is shown in, and `DIMRND` (`rounding`, group 45, as written, with `effectiveRounding` the
+  step or `nil` for `0`, a negative or an unstated one): `0` is kept and not read as `nil`
+  because `Variables.filling(from:)` takes the base's value for a `nil`, so an override of `0`
+  could not turn a style's rounding off. Nothing in the package rounds with it. `DimensionText(_:angleUnit:)`, `Dimension.text(angleUnit:)` and
   `Drawing.text(of:)` read a typed `45°30'15"`, `50g` or `0.7854r` as degrees. `DimensionText`
   splits the override into measurement, number, angle, words, line-break and stack parts, with the
   codes decoded as in `MTEXT`; `NumberConvention.swift` says how the drawing writes a comma in a number (thousands

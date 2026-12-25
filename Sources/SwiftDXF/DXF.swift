@@ -224,7 +224,7 @@ public enum DXF {
         /// The records of the `DIMSTYLE` table.
         public var dimensionStyles: [DimensionStyle]
         /// The dimension variables the header holds (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`,
-        /// `$DIMAUNIT`, `$DIMADEC`).
+        /// `$DIMAUNIT`, `$DIMADEC`, `$DIMRND`).
         ///
         /// These belong to the style that is current when the file is saved, which
         /// ``currentDimensionStyleName`` names, not to any one dimension; see

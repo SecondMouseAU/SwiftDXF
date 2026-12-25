@@ -27,10 +27,16 @@ extension DXF.DimensionStyle {
         /// decides how far the angle is written (degrees, then minutes, then seconds, then decimals
         /// of a second), and which values do that is up to the application that drew the text.
         public var angleDecimalPlaces: Int?
+        /// `DIMRND` (group 45): the step a measured length is rounded to before it is written, as
+        /// the file writes it. `0` is a stated value and means no rounding.
+        ///
+        /// ``effectiveRounding`` is the step where there is one. It does not apply to an angle.
+        public var rounding: Double?
 
         public init(
             decimalPlaces: Int? = nil, zeroSuppression: Int? = nil, linearScale: Double? = nil,
-            unitSuffix: String? = nil, angleUnitCode: Int? = nil, angleDecimalPlaces: Int? = nil
+            unitSuffix: String? = nil, angleUnitCode: Int? = nil, angleDecimalPlaces: Int? = nil,
+            rounding: Double? = nil
         ) {
             self.decimalPlaces = decimalPlaces
             self.zeroSuppression = zeroSuppression
@@ -38,6 +44,7 @@ extension DXF.DimensionStyle {
             self.unitSuffix = unitSuffix
             self.angleUnitCode = angleUnitCode
             self.angleDecimalPlaces = angleDecimalPlaces
+            self.rounding = rounding
         }
 
         /// `DIMZIN` bit 4: leading zeros are suppressed, so `0.5` shows as `.5`.
@@ -50,6 +57,13 @@ extension DXF.DimensionStyle {
         public var effectiveScale: Double {
             if let scale = linearScale, scale > 0 { return scale }
             return 1
+        }
+
+        /// The step a length is rounded to: ``rounding`` when it is a positive finite number,
+        /// otherwise `nil`, which is no rounding, stated (`0`) or not.
+        public var effectiveRounding: Double? {
+            if let step = rounding, step.isFinite, step > 0 { return step }
+            return nil
         }
 
         /// The unit ``angleUnitCode`` names, or `nil` when the record does not state one or the code
@@ -76,7 +90,8 @@ extension DXF.DimensionStyle {
                 linearScale: linearScale ?? base.linearScale,
                 unitSuffix: unitSuffix ?? base.unitSuffix,
                 angleUnitCode: angleUnitCode ?? base.angleUnitCode,
-                angleDecimalPlaces: angleDecimalPlaces ?? base.angleDecimalPlaces)
+                angleDecimalPlaces: angleDecimalPlaces ?? base.angleDecimalPlaces,
+                rounding: rounding ?? base.rounding)
         }
     }
 
