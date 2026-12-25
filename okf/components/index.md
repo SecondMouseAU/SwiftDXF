@@ -17,6 +17,17 @@ timestamp: 2026-11-21
   `Drawing.dimensionStyles` is the `DIMSTYLE` table. Unmodelled entity types are tallied in
   `Drawing.skipped` / `skippedByLayer`. `Entity.typeName` names any case in the same spelling.
   `DXF.Spline.flattened(tolerance:)` turns a spline into polyline points.
+- **Spline end tangents** (`Spline.swift`, `Reader+Entities.swift`, `Reader+Hatch.swift`,
+  `Entity+Transform.swift`): `Spline.startTangent` and `endTangent` are groups 12/22/32 and
+  13/23/33 of a `SPLINE`, and 12/22 and 13/23 of a `HATCH` spline edge, as written. Each is `nil`
+  when absent, all zeros or not finite; `Spline.tangent(_:)` is the one place that rule is
+  written, and the readers and the transform all go through it. `Spline.transformed(by:)` carries
+  a spline through a `Transform` for both an entity and a hatch edge: points with `apply`,
+  tangents with `applyVector` (the linear part, no offset, length not restored). Nothing in the
+  package reads them: the fit-point flattening is still a uniform Catmull-Rom curve, so
+  `flattened`, the curve fit and the contour layer are unchanged, and `dxfdump` does not print
+  them (its digest is compared with `tools/oracle.py`, which does not either). They are for a
+  consumer that interpolates the fit points (OCCTSwiftIO#137).
 - **Header variables** (`HeaderVariable.swift`, `Reader+Header.swift`, `Drawing+Header.swift`,
   `HeaderScan.swift`): `Drawing.headerVariables` holds every variable of the `HEADER` section by
   name as a `DXF.HeaderVariable` (its group-coded values as written, with `value(code)`, `.integer`,

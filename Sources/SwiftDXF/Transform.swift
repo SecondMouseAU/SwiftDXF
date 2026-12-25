@@ -54,6 +54,11 @@ extension DXF {
             (a * x + c * y, b * x + d * y)
         }
 
+        /// A direction carried through this map: the linear part alone, with no offset.
+        func applyVector(_ v: Point) -> Point {
+            Point(a * v.x + c * v.y, b * v.x + d * v.y, zScale * v.z)
+        }
+
         /// Whether the map reverses orientation.
         var isMirrored: Bool { a * d - b * c < 0 }
 
