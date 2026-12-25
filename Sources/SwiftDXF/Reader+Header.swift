@@ -51,5 +51,6 @@ extension DXF.Reader {
         drawing.linearUnitFormat = headerInteger("$LUNITS")
         drawing.linearUnitPrecision = headerInteger("$LUPREC")
         drawing.dimensionDefaults = headerStyleVariables()
+        drawing.lineTypeScale = headerVariables["$LTSCALE"]?.value(40)?.real
     }
 }

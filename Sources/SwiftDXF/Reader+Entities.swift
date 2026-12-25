@@ -31,6 +31,8 @@ extension DXF.Reader {
         var identities: [DXF.Identity] = []
         /// One line type name (group 6) per entry in `entities`, `nil` when the entity has none.
         var lineTypes: [String?] = []
+        /// One line type scale (group 48) per entry in `entities`, `nil` when the entity has none.
+        var lineTypeScales: [Double?] = []
         /// One decoded string per entry in `entities`, `nil` when the entity is not text.
         var textContents: [DXF.TextContent?] = []
         var counts = DXF.Drawing.Counts()
@@ -107,6 +109,7 @@ extension DXF.Reader {
                     DXF.Identity(handle: handle(fields), locator: locator(position)))
                 run.lineTypes.append(
                     first(6, fields).map(trimmed).flatMap { $0.isEmpty ? nil : $0 })
+                run.lineTypeScales.append(lineTypeScale(fields))
                 run.textContents.append(content)
                 run.counts.record(entity)
                 position += 1
@@ -144,6 +147,18 @@ extension DXF.Reader {
             end += 1
         }
         return (fields, end)
+    }
+
+    /// The line type scale of a record (group 48), or `nil` when it has none or it is not a number.
+    ///
+    /// Group 48 is one of the groups common to every entity, and an `MTEXT` also writes its
+    /// column width in it. So in a record with subclass markers it is read only up to the first
+    /// marker (group 100) that is not `AcDbEntity`; a record without markers is read whole.
+    func lineTypeScale(_ f: [(code: Int, value: String)]) -> Double? {
+        let end =
+            f.firstIndex { $0.code == 100 && trimmed($0.value) != "AcDbEntity" } ?? f.endIndex
+        guard let scale = dblOpt(48, Array(f[..<end])), scale.isFinite else { return nil }
+        return scale
     }
 
     /// The handle in group `code` (5 for most records, 105 for a dimension style), or `nil`.

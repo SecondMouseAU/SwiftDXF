@@ -37,6 +37,23 @@ extension DXF.Drawing {
         return lineType(named: name)?.name ?? name
     }
 
+    /// The line type scale written on the entity at `index` (group 48), or `nil` when it has none.
+    public func lineTypeScale(ofEntityAt index: Int) -> Double? {
+        guard entityLineTypeScales.count == entities.count,
+            entityLineTypeScales.indices.contains(index)
+        else { return nil }
+        return entityLineTypeScales[index]
+    }
+
+    /// The factor that takes a ``DXF/LineType/pattern`` to the lengths drawn for the entity at
+    /// `index`: ``lineTypeScale`` times the entity's own scale, each 1 when the file has none.
+    ///
+    /// An entity that came out of a block reference has the scale written on it in the block;
+    /// neither the reference's own group 48 nor its geometric scale is multiplied in.
+    public func effectiveLineTypeScale(ofEntityAt index: Int) -> Double {
+        (lineTypeScale ?? 1) * (lineTypeScale(ofEntityAt: index) ?? 1)
+    }
+
     /// Whether the entity at `index` is on a layer that is on and not frozen.
     ///
     /// An entity on a layer missing from the layer table counts as visible.
