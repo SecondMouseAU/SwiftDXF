@@ -507,6 +507,8 @@ for case .dimension(let d) in dwg.entities {
     style.linearScale, style.unitSuffix   // DIMLFAC and DIMPOST
     style.angleUnit                       // DIMAUNIT: .decimalDegrees, .degreesMinutesSeconds, .gradians, .radians
     style.effectiveAngleDecimalPlaces     // DIMADEC (DIMDEC where DIMADEC is -1)
+    style.rounding                        // DIMRND as written: 5, or 0 for none, nil if unstated
+    style.effectiveRounding               // the step a length is rounded to, nil when there is none
     dwg.text(of: d).typedAngles           // a typed 45°30'15" (or 50g, 0.7854r) in degrees, per the style's unit
     d.text.showsMeasurement               // does the text show the measured value?
     d.text.stacks, d.text.plain           // a stacked tolerance, and the text as it reads
@@ -585,6 +587,17 @@ for case .dimension(let d) in dwg.entities {
     still the angle 45 and the numbers 30 and 15. Degrees and minutes must be whole numbers
     (`30.0'` is one, `30.5'` is not) and minutes and seconds below 60, or the degrees stand alone.
     A typed number with no unit mark (`45.5`) is a number, as it could be a length.
+- **The rounding of a length** is `DIMRND` (group 45), read from the same three places: the
+  `DIMSTYLE` record, the entity's `DSTYLE` overrides and the header's `$DIMRND`
+  (`dwg.dimensionDefaults`). `rounding` is the number as written, and `0` is a stated value that
+  means no rounding: it is kept, so a dimension whose override says `0` is not rounded though its
+  style says `5`. `effectiveRounding` is the step where there is one, and `nil` for `0`, a
+  negative number or an unstated variable, so a caller tests one thing. With a step of 5 a
+  measurement of 47.3 is drawn as `45`. The reader rounds nothing: `displayedMeasurement(of:)` is
+  still the value before rounding, and `DIMRND` does not apply to an angle. `ezdxf` writes group
+  45 as `0.0` in every `DIMSTYLE` record and the header (the fixture `dimensions.dxf`, a test);
+  the readings of a step that is not zero rest on records written by hand in the tests, not on a
+  drawing from AutoCAD.
 - **The text** is split into parts: `<>` (the measured value), numbers typed into it, plain words,
   `\P` line breaks and stacks. `<> mm`, `<>\PBore Size`, `67 mm\P(max)`, `40 - 60 mm\P(Adjustable)`
   and `Length is representative\PProduct sold by Length` come out as a decorated value, a label, a
@@ -869,6 +882,18 @@ changing one does not change the other.
 - **Model space.** The `ENTITIES` section is what `ezdxf`'s `modelspace()` iterates. Paper-space
   entities are counted and can be left out, and `BLOCKS` definitions are read and flattened into the
   entities only on request (see *Block references and paper space*).
+
+### Upgrading from 0.7.1
+
+- **`DXF.DimensionStyle.Variables` has a new property**, `rounding` (`DIMRND`: group 45 of a
+  `DIMSTYLE` record and of a dimension's `DSTYLE` overrides, and `$DIMRND` in
+  `dimensionDefaults`), last and defaulted in `init`, so existing calls compile unchanged
+  ([#63](https://github.com/SecondMouseAU/SwiftDXF/issues/63)). `effectiveRounding` is the step,
+  `nil` where there is none. No enum has a new case and no measurement changes. `Variables` is
+  `Equatable`, and a file that writes group 45 (`ezdxf` writes `0.0` in every record) now reads
+  with `rounding` set, so `variables`, `styleOverrides` or `dimensionDefaults` compared whole
+  with one made by hand needs `rounding` given. `dxfdump --header` adds `dimRnd`. See
+  *Dimensions*.
 
 ### Upgrading from 0.7.0
 

@@ -30,11 +30,11 @@ extension DXF.Reader {
         DXF.DimensionStyle.Variables(
             decimalPlaces: ints(271, f), zeroSuppression: ints(78, f), linearScale: dblOpt(144, f),
             unitSuffix: nonEmpty(first(3, f)), angleUnitCode: ints(275, f),
-            angleDecimalPlaces: ints(179, f))
+            angleDecimalPlaces: ints(179, f), rounding: dblOpt(45, f))
     }
 
     /// The header's current dimension variables (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`,
-    /// `$DIMAUNIT`, `$DIMADEC`).
+    /// `$DIMAUNIT`, `$DIMADEC`, `$DIMRND`).
     func headerStyleVariables() -> DXF.DimensionStyle.Variables {
         DXF.DimensionStyle.Variables(
             decimalPlaces: ints(70, headerVar("$DIMDEC")),
@@ -42,7 +42,8 @@ extension DXF.Reader {
             linearScale: dblOpt(40, headerVar("$DIMLFAC")),
             unitSuffix: nonEmpty(first(1, headerVar("$DIMPOST"))),
             angleUnitCode: ints(70, headerVar("$DIMAUNIT")),
-            angleDecimalPlaces: ints(70, headerVar("$DIMADEC")))
+            angleDecimalPlaces: ints(70, headerVar("$DIMADEC")),
+            rounding: dblOpt(40, headerVar("$DIMRND")))
     }
 
     /// The overrides in the `ACAD` / `DSTYLE` extended data of a dimension.
@@ -74,7 +75,8 @@ extension DXF.Reader {
         return DXF.DimensionStyle.Variables(
             decimalPlaces: integer(raw[271]), zeroSuppression: integer(raw[78]),
             linearScale: real(raw[144]), unitSuffix: nonEmpty(raw[3]),
-            angleUnitCode: integer(raw[275]), angleDecimalPlaces: integer(raw[179]))
+            angleUnitCode: integer(raw[275]), angleDecimalPlaces: integer(raw[179]),
+            rounding: real(raw[45]))
     }
 
     /// The integer an override states: `1` as `1070` writes it, or `1.0` as a `1040` can, but not

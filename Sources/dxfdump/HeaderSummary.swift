@@ -47,6 +47,7 @@ func headerSummary(for path: String, options: DXF.ReadOptions) -> [String: Any] 
             "dimPost": defaults.unitSuffix ?? NSNull(),
             "dimAUnit": defaults.angleUnitCode ?? NSNull(),
             "dimADec": defaults.angleDecimalPlaces ?? NSNull(),
+            "dimRnd": defaults.rounding.map(number) ?? NSNull(),
         ]
         var variables: [String: Any] = [:]
         for (name, variable) in dwg.headerVariables {
