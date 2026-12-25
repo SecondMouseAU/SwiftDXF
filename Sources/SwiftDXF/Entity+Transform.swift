@@ -155,10 +155,8 @@ extension DXF.Entity {
             guard let moved = t.apply(vertices) else { return nil }
             return .polyline(vertices: moved, closed: closed, layer: l, color: c)
 
-        case .spline(var s):
-            s.controlPoints = s.controlPoints.map(t.apply)
-            s.fitPoints = s.fitPoints.map(t.apply)
-            return .spline(s)
+        case .spline(let s):
+            return .spline(s.transformed(by: t))
 
         case .dimension(var d):
             d.textPosition = t.apply(d.textPosition)
@@ -216,6 +214,21 @@ extension DXF.Entity {
             center: DXF.Point(e.center.x, e.center.y, z),
             majorAxis: DXF.Point(e.major.x, e.major.y, 0), ratio: e.ratio, startParam: e.start,
             endParam: e.end, layer: layer, color: color)
+    }
+}
+
+extension DXF.Spline {
+    /// This spline carried through `t`.
+    ///
+    /// A tangent is a direction, so it takes the rotation, scale and mirror of `t` and not its
+    /// offset, and is not brought back to unit length. One that `t` flattens to nothing is `nil`.
+    func transformed(by t: DXF.Transform) -> DXF.Spline {
+        var s = self
+        s.controlPoints = controlPoints.map(t.apply)
+        s.fitPoints = fitPoints.map(t.apply)
+        s.startTangent = Self.tangent(startTangent.map(t.applyVector))
+        s.endTangent = Self.tangent(endTangent.map(t.applyVector))
+        return s
     }
 }
 
@@ -299,10 +312,8 @@ extension DXF.Hatch.Edge {
                 center: q.center, majorAxis: q.major, ratio: q.ratio, startParam: q.start,
                 endParam: q.end, counterClockwise: t.isMirrored ? !ccw : ccw)
 
-        case .spline(var spline):
-            spline.controlPoints = spline.controlPoints.map(t.apply)
-            spline.fitPoints = spline.fitPoints.map(t.apply)
-            return .spline(spline)
+        case .spline(let spline):
+            return .spline(spline.transformed(by: t))
         }
     }
 

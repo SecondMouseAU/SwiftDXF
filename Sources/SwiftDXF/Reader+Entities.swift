@@ -275,7 +275,9 @@ extension DXF.Reader {
                     controlPoints: splinePoints(10, fields),
                     knots: allDbl(40, fields), weights: allDbl(41, fields),
                     fitPoints: splinePoints(11, fields),
-                    layer: layer(fields), color: color(fields)))
+                    layer: layer(fields), color: color(fields),
+                    startTangent: DXF.Spline.tangent(splinePoints(12, fields).first),
+                    endTangent: DXF.Spline.tangent(splinePoints(13, fields).first)))
 
         case "HATCH":
             return .hatch(hatch(fields))

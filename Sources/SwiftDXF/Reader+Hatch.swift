@@ -203,13 +203,22 @@ extension DXF.Reader {
             }
             fit.append(DXF.Point(x, y, 0))
         }
-        // Optional start and end tangents.
-        while i < f.count, [12, 22, 13, 23].contains(f[i].code) { i += 1 }
+        // Optional start and end tangents, each an x and a y.
+        var tangents: [Int: DXF.Point] = [:]
+        while i < f.count, [12, 22, 13, 23].contains(f[i].code) {
+            let code = f[i].code
+            let base = code > 20 ? code - 10 : code
+            var v = tangents[base] ?? DXF.Point(0, 0, 0)
+            if code > 20 { v.y = number(f, i) } else { v.x = number(f, i) }
+            tangents[base] = v
+            i += 1
+        }
 
         let flags = (periodic ? 2 : 0) | (rational ? 4 : 0)
         let spline = DXF.Spline(
             degree: degree, flags: flags, controlPoints: control, knots: knots, weights: weights,
-            fitPoints: fit)
+            fitPoints: fit, startTangent: DXF.Spline.tangent(tangents[12]),
+            endTangent: DXF.Spline.tangent(tangents[13]))
         return (.spline(spline), i)
     }
 }

@@ -32,7 +32,7 @@ The 2D entity set that dominates real-world drawings, from the `ENTITIES` (model
 | `TEXT`, `MTEXT` | `.text(at, height, rotationDeg, string, …)`: `string` as it reads, its codes decoded (see *Text*) |
 | `LWPOLYLINE`, `POLYLINE`/`VERTEX` | `.polyline(vertices, closed, …)`: each vertex carries its **bulge** |
 | `DIMENSION` | `.dimension(Dimension)`: what it measures and how it is stated, not the rendered arrow/text glyphs, which are in the block its `blockName` names |
-| `SPLINE` | `.spline(Spline)`: degree, flags, control points, knots, weights, fit points; flattens to a polyline |
+| `SPLINE` | `.spline(Spline)`: degree, flags, control points, knots, weights, fit points, end tangents; flattens to a polyline |
 | `HATCH` | `.hatch(Hatch)`: pattern name, solid fill, and the boundary paths (polyline and edge types) |
 | `LEADER` | `.leader(Leader)`: vertices, arrowhead, and the handle of the annotation it points at |
 | `TOLERANCE` | `.tolerance(Tolerance)`: a feature control frame, its string read into rows of characteristic, tolerance and datums (see *Geometric tolerances*) |
@@ -790,6 +790,7 @@ prints what each drawing of a folder gives, with totals, as the figures above we
 ```swift
 for case .spline(let s) in dwg.entities {
     s.degree, s.isClosed, s.controlPoints, s.knots, s.weights, s.fitPoints
+    s.startTangent, s.endTangent             // groups 12 and 13: DXF.Point?, nil when not stated
     let pts = s.flattened(tolerance: 0.01)   // [DXF.Point], within 0.01 of the exact curve
     let line = s.asPolyline(tolerance: 0.01) // DXF.Entity.polyline, same layer and colour
 }
@@ -804,12 +805,34 @@ tolerance. Fallbacks, so malformed data never traps:
   domain is replaced by a clamped uniform one.
 - Weights that are not exactly one positive finite value per control point are ignored.
 - With **no control points**, a uniform Catmull-Rom curve through the fit points is used. It passes
-  through every fit point but does not reproduce a file's own tangent data.
+  through every fit point and does not use `startTangent` or `endTangent`, so it is not the curve
+  the file's writer drew.
 - A closed spline whose flattened end differs from its start gets the start appended.
 - Flattening judges each span from three samples, so a sharp fold or cusp narrower than a quarter
   of a span, such as a control polygon that doubles back on its own line, can fall between them
   and be rounded off.
 - Fewer than two control points returns what is there; `point(at:)` returns `nil`.
+
+**End tangents.** `startTangent` and `endTangent` are the directions a writer states for the two
+ends of a spline (groups 12/22/32 and 13/23/33), which fix the curve through a set of fit points:
+the points alone allow many. They are for a consumer that interpolates the fit points itself.
+
+- **`nil` is "not stated".** A tangent is `nil` when its groups are absent, and also when all
+  three are zero or one is not a finite number: a zero vector is no direction, and it is how a
+  writer that always writes the groups says there is no constraint. One can be stated without the
+  other, and a missing y or z is zero.
+- **As written otherwise.** The vector is not brought to unit length and its sense is not changed.
+  A spline with control points can carry them too; its control data already fixes the curve, and
+  nothing here checks one against the other.
+- **Under `expandBlocks` a tangent is turned, scaled and mirrored with the block, and not moved.**
+  It takes the linear part of the reference (rotation, x and y scale, a mirror, the z scale) and
+  not the insertion point, so it is still the direction of the placed curve at that end. Its
+  length changes with the scale, differently in each direction under an unequal one. A scale of
+  zero that leaves nothing of it makes it `nil`.
+- **A `HATCH` spline edge** has them too (groups 12/22 and 13/23, in the hatch's plane, z zero),
+  on the edge's `Spline`, by the same rules.
+- **Nothing in the package uses them.** `flattened(tolerance:)`, `fitted(tolerance:)`, the contour
+  layer, `bounds` and `dxfdump` give what they gave before.
 
 ### Header variables
 
@@ -869,6 +892,15 @@ changing one does not change the other.
 - **Model space.** The `ENTITIES` section is what `ezdxf`'s `modelspace()` iterates. Paper-space
   entities are counted and can be left out, and `BLOCKS` definitions are read and flattened into the
   entities only on request (see *Block references and paper space*).
+
+### Upgrading from 0.7.1
+
+- **`DXF.Spline` has two new properties**, `startTangent` and `endTangent` (groups 12 and 13,
+  `DXF.Point?`, `nil` when absent or all zeros), last and defaulted in `init`, so existing calls
+  compile unchanged ([#64](https://github.com/SecondMouseAU/SwiftDXF/issues/64)). A `HATCH` spline
+  edge has them as well. No enum has a new case, and no flattening, fit, contour or bound changes.
+  `Spline` is `Equatable`, so a spline read from a file that states a tangent is no longer equal
+  to one made by hand from its other fields. See *Splines*.
 
 ### Upgrading from 0.7.0
 
