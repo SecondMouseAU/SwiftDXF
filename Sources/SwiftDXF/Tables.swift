@@ -41,7 +41,8 @@ extension DXF {
         public var description: String
         /// The pattern elements (group 49), empty for a continuous line.
         ///
-        /// A positive length is a dash, a negative one a gap and zero a dot.
+        /// A positive length is a dash, a negative one a gap and zero a dot. The lengths are as
+        /// written: the length drawn is this times ``Drawing/effectiveLineTypeScale(ofEntityAt:)``.
         public var pattern: [Double]
         /// The total length of one pattern repeat (group 40).
         public var patternLength: Double

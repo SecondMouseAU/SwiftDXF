@@ -45,8 +45,8 @@ timestamp: 2026-11-21
   `expandBlockReferences(limit:attributes:)`, and the call `DXF.read` makes with the option, so the
   two cannot differ; its default `limit` is the one place the two million is written. Its
   warnings are appended to the returned drawing's `Drawing.warnings`, as the read option's are.
-  The mutating method rebuilds the three arrays parallel to `entities` (`identities`,
-  `entityLineTypes`, `textContents`) aside, and a drawing whose arrays do not line up with its
+  The mutating method rebuilds the four arrays parallel to `entities` (`identities`,
+  `entityLineTypes`, `entityLineTypeScales`, `textContents`) aside, and a drawing whose arrays do not line up with its
   entities keeps the positional answers for them. `ExpandingBlockReferencesTests` compares every
   stored property of the two routes.
 - **Attributes** (`Attribute.swift`, `Reader+Attributes.swift`): the `ATTRIB`s that follow an
@@ -70,7 +70,12 @@ timestamp: 2026-11-21
   `Drawing+LineTypes.swift`): `.hatch` carries the pattern name, solid flag and boundary paths
   (polyline and edge types); `.leader` the vertices, arrowhead and annotation handle. `Layer` and
   `LineType` carry the table fields, and `Drawing.effectiveLineType(ofEntityAt:)` resolves BYLAYER
-  and BYBLOCK. Read by `Reader+Hatch.swift` and `Reader+Tables.swift`.
+  and BYBLOCK. A pattern's lengths are as written: `Drawing.lineTypeScale` is the header's
+  `$LTSCALE`, `Drawing.entityLineTypeScales` and `Block.entityLineTypeScales` hold each entity's
+  group 48 (parallel to `entities`, carried through block expansion unchanged by the reference),
+  and `Drawing.effectiveLineTypeScale(ofEntityAt:)` is their product, each 1 when absent.
+  `$CELTSCALE`, an `INSERT`'s group 48 and its geometric scale are not factors (README, *Hatches,
+  leaders, line types and layers*). Read by `Reader+Hatch.swift` and `Reader+Tables.swift`.
 - **Tolerances, solids, wipeouts and faces** (`Tolerance.swift`, `ToleranceFrame.swift`,
   `ToleranceText.swift`, `Solid.swift`, `Wipeout.swift`, `Face3D.swift`): `.tolerance` carries the
   insertion, direction, dimension style and string of a feature control frame, and

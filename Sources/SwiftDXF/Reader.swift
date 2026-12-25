@@ -154,6 +154,7 @@ extension DXF {
             dwg.entities = run.entities
             dwg.identities = run.identities
             dwg.entityLineTypes = run.lineTypes
+            dwg.entityLineTypeScales = run.lineTypeScales
             dwg.textContents = run.textContents
             dwg.counts = run.counts
             dwg.skipped = run.skipped

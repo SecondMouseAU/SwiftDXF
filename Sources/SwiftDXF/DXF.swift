@@ -123,12 +123,14 @@ public enum DXF {
         public var version: String
         /// The modelled entities of model space.
         ///
-        /// Changing this clears ``identities``, ``entityLineTypes`` and ``textContents``, which
-        /// would no longer line up. Set them again afterwards when they still do.
+        /// Changing this clears ``identities``, ``entityLineTypes``, ``entityLineTypeScales`` and
+        /// ``textContents``, which would no longer line up. Set them again afterwards when they
+        /// still do.
         public var entities: [Entity] {
             didSet {
                 identities = []
                 entityLineTypes = []
+                entityLineTypeScales = []
                 textContents = []
             }
         }
@@ -197,6 +199,11 @@ public enum DXF {
         /// Parallel to ``entities`` like ``identities``, and cleared with it. Use
         /// ``effectiveLineType(ofEntityAt:)`` for the line type an entity is drawn with.
         public var entityLineTypes: [String?]
+        /// One line type scale (group 48, as written) per entry in ``entities``, `nil` when absent.
+        ///
+        /// Parallel to ``entities`` like ``entityLineTypes``, and cleared with it. Use
+        /// ``effectiveLineTypeScale(ofEntityAt:)`` for the scale an entity's dashes are drawn at.
+        public var entityLineTypeScales: [Double?]
         /// One decoded string per entry in ``entities``, `nil` for an entity that is not text or
         /// whose string was not read from a file.
         ///
@@ -209,6 +216,11 @@ public enum DXF {
         public var layers: [Layer]
         /// The records of the `LTYPE` table.
         public var lineTypes: [LineType]
+        /// `$LTSCALE` (group 40): the global line type scale, or `nil` when the file declares
+        /// none, which is a scale of 1.
+        ///
+        /// It multiplies every ``LineType/pattern``; see ``effectiveLineTypeScale(ofEntityAt:)``.
+        public var lineTypeScale: Double?
         /// The records of the `DIMSTYLE` table.
         public var dimensionStyles: [DimensionStyle]
         /// The dimension variables the header holds (`$DIMDEC`, `$DIMZIN`, `$DIMLFAC`, `$DIMPOST`,
@@ -245,7 +257,8 @@ public enum DXF {
             paperSpace: [String: Int] = [:], codePage: CodePage? = nil, measurement: Int? = nil,
             currentDimensionStyleName: String? = nil, dimensionScale: Double? = nil,
             linearUnitFormat: Int? = nil, linearUnitPrecision: Int? = nil,
-            headerVariables: [String: HeaderVariable] = [:]
+            headerVariables: [String: HeaderVariable] = [:], lineTypeScale: Double? = nil,
+            entityLineTypeScales: [Double?] = []
         ) {
             self.version = version
             self.codePage = codePage
@@ -273,6 +286,8 @@ public enum DXF {
             self.linearUnitFormat = linearUnitFormat
             self.linearUnitPrecision = linearUnitPrecision
             self.headerVariables = headerVariables
+            self.lineTypeScale = lineTypeScale
+            self.entityLineTypeScales = entityLineTypeScales
         }
 
         /// The identity of the entity at `index` in ``entities``.

@@ -105,9 +105,10 @@ An entity that came out of an expanded block reference (see below) also carries 
 references it came through, and `blocks`, their names. Its `id` then reads like `8E/31`: the
 reference `8E`, then the entity `31` inside the block.
 
-`identities` and `entityLineTypes` run parallel to `entities`, so changing `entities` clears
-them: `identity(ofEntityAt:)` then names each entity by its position and
-`lineTypeName(ofEntityAt:)` returns `nil`, rather than hand back a stale entry. Set them again
+`identities`, `entityLineTypes` and `entityLineTypeScales` run parallel to `entities`, so changing
+`entities` clears them: `identity(ofEntityAt:)` then names each entity by its position and
+`lineTypeName(ofEntityAt:)` and `lineTypeScale(ofEntityAt:)` return `nil`, rather than hand back a
+stale entry. Set them again
 afterwards if they still line up. A position outside `entities` gets a locator too.
 
 ### Block references and paper space
@@ -129,13 +130,17 @@ into `dwg.entities`:
   carried through. A circle or arc under a non-uniform scale becomes an ellipse.
 - An entity on layer `0` takes the reference's layer, and `BYBLOCK` colour and line type take the
   reference's. `entityLineTypes` holds the result.
+- An entity keeps its own line type scale (group 48) in `entityLineTypeScales`. The reference's
+  group 48 and its geometric scale do not change it; see *Hatches, leaders, line types and
+  layers*.
 - Each expanded entity's `identity.via` names the references it came through, outermost first (the
   handle, or the locator when there is none, with `[column,row]` for an array), and
   `identity.blocks` their names. A block drawn twice gives two entities with different identities.
 - Expanded references leave `dwg.skipped`; what a block holds that has no entity form (a `TRACE`)
   is added to it once per instance. A reference to a block the file does not define stays in
   `skipped`.
-- `counts`, `bounds`, `identities` and `entityLineTypes` follow the expanded entities.
+- `counts`, `bounds`, `identities`, `entityLineTypes` and `entityLineTypeScales` follow the
+  expanded entities.
 
 `dwg.warnings` says what the reader could not do: at read time `extrusionNotApplied` (see
 *Extrusion*), and for an expansion `missingBlock`, `blockCycle` (a block that
@@ -162,7 +167,7 @@ flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
 
 - **It is the drawing the read option gives, entity for entity.** The same `entities`, and every
   array that runs parallel to them (`identities` with their `via` and `blocks`, `entityLineTypes`,
-  `textContents`), `counts`, `skipped` and `skippedByLayer`, and the same `warnings`. A test
+  `entityLineTypeScales`, `textContents`), `counts`, `skipped` and `skippedByLayer`, and the same `warnings`. A test
   compares every stored property of a hand-built file (with and without attributes), of each
   fixture, and, where the corpus is present, of each corpus drawing, read both ways. Pass
   `attributes: true` for `expandAttributes: true`. Leaving out paper space is a choice of the
@@ -195,9 +200,10 @@ flat.warnings.dropFirst(dwg.warnings.count) // what the expansion reported
   Swift concurrency thread has 512 KB. `DXF.read` with the option has always done the same; an
   optimised build was not measured.
 - **A drawing that was not read from a file** (built by hand, or changed since: `identities`,
-  `entityLineTypes` or `textContents` no longer line up with `entities`) keeps the answers it gave
-  for the entities it had (a position as identity, no line type, no text) and gets those of the
-  expanded entities after them, so that the three line up with `entities` again. A reference
+  `entityLineTypes`, `entityLineTypeScales` or `textContents` no longer line up with `entities`)
+  keeps the answers it gave for the entities it had (a position as identity, no line type, no line
+  type scale, no text) and gets those of the expanded entities after them, so that the four line up
+  with `entities` again. A reference
   built by hand with fewer than one row or column is placed once, as the reader reads it.
 
 ### Attributes
@@ -323,6 +329,9 @@ dwg.lineType(named: "HIDDEN")?.pattern      // [0.25, -0.125]: dash, then gap
 dwg.layer(named: "walls")?.isVisible        // false when the layer is off or frozen
 dwg.lineTypeName(ofEntityAt: i)             // group 6 as written, nil when absent
 dwg.effectiveLineType(ofEntityAt: i)        // "HIDDEN": BYLAYER and BYBLOCK resolved
+dwg.lineTypeScale                           // $LTSCALE, nil when the header has none
+dwg.lineTypeScale(ofEntityAt: i)            // group 48 as written, nil when absent
+dwg.effectiveLineTypeScale(ofEntityAt: i)   // their product, each 1 when absent
 dwg.isVisible(entityAt: i)                  // on a layer that is on and not frozen
 ```
 
@@ -331,6 +340,34 @@ dwg.isVisible(entityAt: i)                  // on a layer that is on and not fro
 `lineTypeName`, `isOff` (a negative colour), `isFrozen` and `isLocked`. A `LineType` carries
 `pattern` (positive dash, negative gap, zero dot), `patternLength` and `description`. A block's
 entities keep their line type names in `Block.entityLineTypes`.
+
+**A pattern's lengths are as the `LTYPE` record writes them, not as drawn.** The length drawn for
+the entity at `i` is the pattern times `effectiveLineTypeScale(ofEntityAt: i)`, which is the
+header's `$LTSCALE` (`dwg.lineTypeScale`) times the entity's own scale (group 48, in
+`dwg.entityLineTypeScales`, parallel to `entities`, and in `Block.entityLineTypeScales`).
+
+- **Each factor is 1 when the file does not write it.** The DXF reference gives group 48 as
+  optional with a default of 1.0, and a drawing with no `$LTSCALE` is drawn at AutoCAD's default
+  of 1. The stored values stay `nil`, so a consumer can tell a scale that is absent from one that
+  is written as 1. A position outside `entities` gets `$LTSCALE` alone.
+- **`$CELTSCALE` is not a factor.** The DXF reference calls it the "current entity linetype
+  scale": the value a new entity is given, which that entity then holds in its group 48. It is in
+  `headerVariables` and no entity's scale is read from it.
+- **An entity that came out of a block has the scale written on it in the block.** The
+  reference's own group 48 is not multiplied in, and neither is the reference's geometric scale
+  (`scaleX`, `scaleY`), also through nested references. The DXF reference does not say what an
+  `INSERT`'s group 48 or its scale do to the dashes of the block's entities, so this is the
+  product of the values the file states for the entity and no more; `ezdxf`'s drawing add-on
+  computes the same product. A renderer that scales dashes with a placed block has the references
+  in `identity.via` and `dwg.references`; an `INSERT`'s group 48 is not kept.
+- **Values are as written.** A group 48 or `$LTSCALE` of zero or less is returned as it is, and
+  one that is not a finite number reads as `nil`. Group 48 is read from the groups common to every
+  entity: in a record with subclass markers, only up to the first marker that is not `AcDbEntity`,
+  because an `MTEXT` writes its column width in group 48 too.
+- **Paper space is not considered.** `$PSLTSCALE` (viewport scaling of line types) is in
+  `headerVariables` and plays no part in the product.
+- An attribute expanded into a `TEXT`, and a dimension added by `rebuildingDimensions(_:)`, have
+  no scale of their own (`nil`).
 
 ### Geometric tolerances, solids, wipeouts and faces
 
@@ -825,6 +862,7 @@ dwg.currentDimensionStyle      // its record in dimensionStyles (case-insensitiv
 dwg.dimensionScale             // $DIMSCALE: the overall dimension scale (sizes, not measured values)
 dwg.linearUnitFormat           // $LUNITS: 1 scientific, 2 decimal, 3 engineering, 4 architectural, 5 fractional
 dwg.linearUnitPrecision        // $LUPREC
+dwg.lineTypeScale              // $LTSCALE: multiplies every LineType.pattern (see line types)
 dwg.headerVariables["$MEASUREMENT"]?.value(70)?.integer   // any variable, by name
 dwg.headerVariables["$EXTMIN"]?.point                      // 10/20/30 as a point
 ```
@@ -869,6 +907,18 @@ changing one does not change the other.
 - **Model space.** The `ENTITIES` section is what `ezdxf`'s `modelspace()` iterates. Paper-space
   entities are counted and can be left out, and `BLOCKS` definitions are read and flattened into the
   entities only on request (see *Block references and paper space*).
+
+### Upgrading from 0.7.1
+
+- **`DXF.Drawing` has two new properties**, `lineTypeScale` (`$LTSCALE`, `nil` when the header has
+  none) and `entityLineTypeScales` (each entity's group 48, parallel to `entities` and cleared
+  with it, as `entityLineTypes` is), and two new methods, `lineTypeScale(ofEntityAt:)` and
+  `effectiveLineTypeScale(ofEntityAt:)`, the factor that takes a `LineType.pattern` to the lengths
+  drawn. `DXF.Block` has `entityLineTypeScales` too. Each is last in its `init` and defaulted, so
+  existing calls compile unchanged; no signature or enum case changes, and nothing that was read
+  before reads differently. `LineType.pattern` was always the lengths as written: code that drew
+  it unscaled should multiply by `effectiveLineTypeScale(ofEntityAt:)`. See *Hatches, leaders,
+  line types and layers*.
 
 ### Upgrading from 0.7.0
 

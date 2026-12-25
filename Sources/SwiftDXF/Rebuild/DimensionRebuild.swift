@@ -159,6 +159,7 @@ extension DXF {
             var out = drawing
             let identities = drawing.identities.count == drawing.entities.count
             let lineTypes = drawing.entityLineTypes.count == drawing.entities.count
+            let scales = drawing.entityLineTypeScales.count == drawing.entities.count
             let texts = drawing.textContents.count == drawing.entities.count
             let before = drawing.entities.count
             var newIdentities = (0..<before).map { drawing.identity(ofEntityAt: $0) }
@@ -174,6 +175,10 @@ extension DXF {
             if identities { out.identities = newIdentities }
             if lineTypes {
                 out.entityLineTypes = drawing.entityLineTypes + dimensions.map { _ in nil }
+            }
+            if scales {
+                out.entityLineTypeScales =
+                    drawing.entityLineTypeScales + dimensions.map { _ in nil }
             }
             if texts { out.textContents = drawing.textContents + dimensions.map { _ in nil } }
             out.counts.dimension += dimensions.count

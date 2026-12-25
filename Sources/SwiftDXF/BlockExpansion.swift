@@ -6,7 +6,7 @@ extension DXF.Drawing {
     ///
     /// A file read without the option and expanded with this is the same drawing as the file read
     /// with it, entity for entity: the same ``identities`` (with ``Identity/via``),
-    /// ``entityLineTypes``, ``textContents``, ``counts`` and ``skipped``. `attributes: true` is
+    /// ``entityLineTypes``, ``entityLineTypeScales``, ``textContents``, ``counts`` and ``skipped``. `attributes: true` is
     /// ``ReadOptions/expandAttributes``. Leaving out paper space (``ReadOptions/skipPaperSpace``)
     /// is a choice of the read, not of this call.
     ///
@@ -60,9 +60,9 @@ extension DXF.Drawing {
         let maxDepth = 32
 
         // Assigning `entities` clears the parallel arrays, so they are rebuilt aside and put back.
-        // A drawing read from a file has all three. One built by hand, or changed since, may not:
-        // its entities keep the answers the accessors gave (a position, no line type, no text),
-        // so the entities expanded after them stay in step.
+        // A drawing read from a file has all four. One built by hand, or changed since, may not:
+        // its entities keep the answers the accessors gave (a position, no line type, no scale, no
+        // text), so the entities expanded after them stay in step.
         var newEntities = entities
         var newIdentities =
             identities.count == entities.count
@@ -70,6 +70,9 @@ extension DXF.Drawing {
         var newLineTypes =
             entityLineTypes.count == entities.count
             ? entityLineTypes : [String?](repeating: nil, count: entities.count)
+        var newLineTypeScales =
+            entityLineTypeScales.count == entities.count
+            ? entityLineTypeScales : [Double?](repeating: nil, count: entities.count)
         var newTextContents =
             textContents.count == entities.count
             ? textContents : [DXF.TextContent?](repeating: nil, count: entities.count)
@@ -127,6 +130,7 @@ extension DXF.Drawing {
             id.blocks = chainNames
             newIdentities.append(id)
             newLineTypes.append(nil)
+            newLineTypeScales.append(nil)
             newTextContents.append(moved.content)
         }
 
@@ -152,6 +156,7 @@ extension DXF.Drawing {
             let arrayed = ref.columns > 1 || ref.rows > 1
             let aligned = block.identities.count == block.entities.count
             let lineTypesAligned = block.entityLineTypes.count == block.entities.count
+            let scalesAligned = block.entityLineTypeScales.count == block.entities.count
             let textsAligned = block.textContents.count == block.entities.count
             // The constant attributes of the block, unless the reference carries that tag too,
             // and the visible ones of the reference.
@@ -199,6 +204,9 @@ extension DXF.Drawing {
                         newIdentities.append(id)
                         newLineTypes.append(
                             lineType(lineTypesAligned ? block.entityLineTypes[i] : nil, own))
+                        // The entity's own scale: the reference's is not multiplied in.
+                        newLineTypeScales.append(
+                            scalesAligned ? block.entityLineTypeScales[i] : nil)
                         newTextContents.append(textsAligned ? block.textContents[i] : nil)
                     }
                     for definition in constants {
@@ -247,6 +255,7 @@ extension DXF.Drawing {
         entities = newEntities
         identities = newIdentities
         entityLineTypes = newLineTypes
+        entityLineTypeScales = newLineTypeScales
         textContents = newTextContents
         counts = newCounts
         skipped = newSkipped
